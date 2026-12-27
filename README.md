@@ -19,6 +19,8 @@ player; it is not the full game.
    the configured main scene.
 4. Use **WASD** to move, **Space** to jump, and the mouse to orbit the camera.
    Click the game window to capture the mouse; press **Esc** to release it.
+5. On touch devices, use the on-screen directional pad and jump button.
+   The same controls are shown in desktop test builds for easier testing.
 
 ## Project layout
 
