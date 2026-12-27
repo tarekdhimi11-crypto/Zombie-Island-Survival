@@ -1,6 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/touch_controls.tscn" id="2_touch_controls"]
 
 [sub_resource type="Environment" id="Environment_island"]
 background_mode = 1
@@ -43,3 +44,5 @@ shape = SubResource("BoxShape_ground")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector3(0, 0, 4)
+
+[node name="TouchControls" parent="." instance=ExtResource("2_touch_controls")]

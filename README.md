@@ -17,8 +17,12 @@ player; it is not the full game.
    project.
 3. Open the project, then press **F6** to run the test scene or **F5** to run
    the configured main scene.
-4. Use **WASD** to move, **Space** to jump, and the mouse to orbit the camera.
-   Click the game window to capture the mouse; press **Esc** to release it.
+4. On desktop, use **WASD** to move, **Shift** to sprint, **Space** to jump,
+   and the mouse to orbit the camera. Click the game window to capture the
+   mouse; press **Esc** to release it.
+5. On Android, use the left virtual joystick to move, **RUN** to sprint,
+   **JUMP** to jump, and drag on the right side of the screen to orbit the
+   camera. The touch controls scale with the available screen size.
 
 ## Project layout
 
@@ -37,5 +41,5 @@ ui/
 The scene geometry and materials are built from primitive placeholder shapes.
 No external or copyrighted assets are included. The project uses Godot's
 Compatibility renderer, modest shadow-map settings, and no 3D MSAA to keep the
-initial scene suitable for low-end phones. Android export presets, touch
-controls, and game systems are intentionally not part of this foundation.
+initial scene suitable for low-end phones. Android export presets and
+additional game systems are intentionally not part of this foundation.
