@@ -25,7 +25,7 @@ offset_right = 248.0
 offset_bottom = -24.0
 grow_vertical = 0
 
-[node name="MoveForward" type="Button" parent="MovePad"]
+[node name="MoveForward" type="Button" parent="Controls/MovePad"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 5
@@ -37,7 +37,7 @@ offset_right = 48.0
 offset_bottom = 72.0
 text = "▲"
 
-[node name="MoveLeft" type="Button" parent="MovePad"]
+[node name="MoveLeft" type="Button" parent="Controls/MovePad"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 4
@@ -49,7 +49,7 @@ offset_right = 72.0
 offset_bottom = 36.0
 text = "◀"
 
-[node name="MoveRight" type="Button" parent="MovePad"]
+[node name="MoveRight" type="Button" parent="Controls/MovePad"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 6
@@ -63,7 +63,7 @@ offset_right = 0.0
 offset_bottom = 36.0
 text = "▶"
 
-[node name="MoveBack" type="Button" parent="MovePad"]
+[node name="MoveBack" type="Button" parent="Controls/MovePad"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 7
