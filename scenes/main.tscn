@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://scenes/world/island_map.tscn" id="2_map"]
+[ext_resource type="PackedScene" path="res://scenes/ui/mobile_controls.tscn" id="3_controls"]
 
 [sub_resource type="Environment" id="Environment_island"]
 background_mode = 1
@@ -26,3 +27,5 @@ directional_shadow_max_distance = 55.0
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector3(-1, 0, 30)
+
+[node name="MobileControls" parent="." instance=ExtResource("3_controls")]
