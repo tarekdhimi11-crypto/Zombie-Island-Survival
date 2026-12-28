@@ -18,14 +18,13 @@ signal gameplay_action_requested(action_name: StringName)
 @onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
 @onready var collision_shape: CollisionShape3D = $CollisionShape3D
-@onready var body_mesh: MeshInstance3D = $Body
+@onready var character: PlayerCharacterPrototype = $VisualRoot
 @onready var flashlight: SpotLight3D = $CameraPivot/SpringArm3D/Camera3D/Flashlight
 
 var camera_yaw: float = 0.0
 var camera_pitch: float = -0.16
 var _touch_move_vector := Vector2.ZERO
 var _standing_height := 1.8
-var _standing_body_scale := Vector3.ONE
 var _is_crouching := false
 var _default_camera_fov := 70.0
 
@@ -37,7 +36,7 @@ func _ready() -> void:
 	spring_arm.rotation.x = camera_pitch
 	add_to_group("player")
 	_default_camera_fov = camera.fov
-	_standing_body_scale = body_mesh.scale
+	gameplay_action_requested.connect(_on_gameplay_action_requested)
 	var capsule := collision_shape.shape as CapsuleShape3D
 	if capsule != null:
 		collision_shape.shape = capsule.duplicate()
@@ -100,6 +99,14 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_direction.x * current_speed
 	velocity.z = move_direction.z * current_speed
 	move_and_slide()
+	var movement_state: StringName = &"idle"
+	if _is_crouching:
+		movement_state = &"crouch"
+	elif not is_on_floor():
+		movement_state = &"jump"
+	elif input_vector.length_squared() > 0.01:
+		movement_state = &"run" if Input.is_action_pressed("run") else &"walk"
+	character.set_movement_state(movement_state, Input.is_action_pressed("aim"))
 
 	if move_direction.length_squared() > 0.001:
 		var target_yaw := atan2(move_direction.x, -move_direction.z)
@@ -138,12 +145,20 @@ func _update_crouch() -> void:
 	_is_crouching = wants_crouch
 	capsule.height = crouched_height if _is_crouching else _standing_height
 	collision_shape.position.y = capsule.height * 0.5
-	body_mesh.scale = (
-		_standing_body_scale * Vector3(1.0, 0.68, 1.0)
-		if _is_crouching
-		else _standing_body_scale
-	)
-	body_mesh.position.y = capsule.height * 0.5
+
+
+func _on_gameplay_action_requested(action_name: StringName) -> void:
+	match action_name:
+		&"fire":
+			character.play_action(&"shoot")
+		&"reload":
+			character.play_action(&"reload")
+		&"melee":
+			character.play_action(&"melee_attack")
+		&"switch_weapon":
+			character.play_action(&"weapon_switch")
+		&"interact":
+			character.play_action(&"interact")
 
 
 func _apply_camera_delta(relative: Vector2, sensitivity: float) -> void:

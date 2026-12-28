@@ -1,8 +1,8 @@
 # Zombie Island Survival
 
-A minimal Godot 4 project foundation for a 3D Android survival game. This
-starting point contains a lightweight test island and a placeholder third-person
-player; it is not the full game.
+A Godot 4 project foundation for a 3D Android survival game. It contains a
+lightweight test island and an articulated low-poly player prototype with
+control-driven animations; it is not the full game.
 
 ## Requirements
 
@@ -24,6 +24,8 @@ player; it is not the full game.
    Controls** to move, resize, hide, restore, and adjust each control separately.
 6. Run the touch-input smoke test with
    `godot --headless --path . --script res://tests/touch_controls_smoke.gd`.
+7. Run the character-animation smoke test with
+   `godot --headless --path . --script res://tests/player_animation_smoke.gd`.
 
 ## Project layout
 
