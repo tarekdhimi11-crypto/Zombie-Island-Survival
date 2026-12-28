@@ -20,8 +20,8 @@ player; it is not the full game.
 4. Use **WASD** to move, **Space** to jump, and the mouse to orbit the camera.
    Click the game window to capture the mouse; press **Esc** to release it.
 5. On touch devices, use the on-screen virtual joystick and action buttons.
-   Drag the right side of the screen to rotate the camera. Use the gear button
-   to adjust control size, opacity, positions, and camera/aim sensitivity.
+   Drag the right side of the screen to rotate the camera. Open **Customize
+   Controls** to move, resize, hide, restore, and adjust each control separately.
 6. Run the touch-input smoke test with
    `godot --headless --path . --script res://tests/touch_controls_smoke.gd`.
 

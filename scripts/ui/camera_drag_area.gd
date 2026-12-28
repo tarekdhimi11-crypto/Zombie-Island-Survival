@@ -7,6 +7,9 @@ var _mouse_held := false
 
 
 func _gui_input(event: InputEvent) -> void:
+	var controls := get_tree().get_first_node_in_group("touch_controls")
+	if controls != null and controls.is_customizing:
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _touch_index == -1:
 			_touch_index = event.index

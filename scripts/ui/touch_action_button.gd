@@ -11,7 +11,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or disabled:
+	if not is_visible_in_tree() or disabled or _is_customizing():
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _active_touch_index == -1 and get_global_rect().has_point(event.position):
@@ -45,3 +45,18 @@ func _notification(what: int) -> void:
 		_touch_inside = false
 		modulate = _normal_modulate
 		button_up.emit()
+
+
+func set_touch_opacity(value: float) -> void:
+	_normal_modulate.a = value
+	modulate.a = value
+
+
+func _is_customizing() -> bool:
+	var current: Node = self
+	while current != null:
+		if current.name == "CustomizeControlsPanel":
+			return false
+		current = current.get_parent()
+	var controls := get_tree().get_first_node_in_group("touch_controls")
+	return controls != null and controls.is_customizing

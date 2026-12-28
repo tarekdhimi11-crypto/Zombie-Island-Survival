@@ -17,69 +17,73 @@ func _run() -> void:
 
 	var player := main.get_node("Player")
 	var controls := main.get_node("MobileControls")
-	var joystick := controls.get_node("Controls/MovePad/VirtualJoystick")
-	var action_cluster := controls.get_node("Controls/ActionCluster")
+	var joystick: Control = controls.get_node("Controls/MovePad/VirtualJoystick")
+	var controls_root: Control = controls.get_node("Controls")
+	var run_button: Button = controls_root.get_node("Run")
+	var aim_button: Button = controls_root.get_node("Aim")
+	var fire_button: Button = controls_root.get_node("Fire")
+
 	if not _check(controls.visible, "Touch controls should be visible in the test build."):
 		quit(1)
 		return
 	if not _check(
-		action_cluster.get_child_count() == 11,
-		"All requested gameplay buttons must be present."
+		controls._custom_controls.size() == 12,
+		"Every gameplay control should be independently customizable."
 	):
 		quit(1)
 		return
-	if not _check(
-		controls._settings_sliders.size() == 8,
-		"All touch customization settings must be available."
-	):
-		quit(1)
-		return
-	for button in action_cluster.get_children():
-		var action_name := StringName(button.get_meta("action_name", ""))
-		if not _check(InputMap.has_action(action_name), "Missing input action: %s" % action_name):
+	for item_id in controls._custom_controls:
+		var control: Control = controls._custom_controls[item_id]["control"]
+		var action_name := StringName(control.get_meta("action_name", ""))
+		if action_name != &"" and not _check(
+			InputMap.has_action(action_name),
+			"Missing input action: %s" % action_name
+		):
 			quit(1)
 			return
+	controls._reset_all_controls()
 
 	var emitted_actions: Array[StringName] = []
 	controls.gameplay_action_requested.connect(
 		func(action_name: StringName) -> void: emitted_actions.append(action_name)
 	)
-	var interact: Button = action_cluster.get_node("Interact")
-	interact.button_down.emit()
-	interact.button_up.emit()
-	interact.pressed.emit()
+	_send_button_touch(
+		controls_root.get_node("Interact"),
+		1,
+		true,
+		controls_root.get_node("Interact").get_global_rect().get_center()
+	)
+	_send_button_touch(
+		controls_root.get_node("Interact"),
+		1,
+		false,
+		controls_root.get_node("Interact").get_global_rect().get_center()
+	)
 	if not _check(emitted_actions.has(&"interact"), "Interact should emit its gameplay command."):
 		quit(1)
 		return
 
-	var aim_button: Button = action_cluster.get_node("Aim")
-	var aim_position: Vector2 = aim_button.get_global_rect().get_center()
-	var run_position: Vector2 = action_cluster.get_node("Run").get_global_rect().get_center()
-	_send_button_touch(action_cluster.get_node("Run"), 4, true, run_position)
-	_send_button_touch(aim_button, 2, true, aim_position)
-	var fire_button: Button = action_cluster.get_node("Fire")
+	_send_button_touch(run_button, 4, true, run_button.get_global_rect().get_center())
+	_send_button_touch(aim_button, 2, true, aim_button.get_global_rect().get_center())
 	_send_button_touch(fire_button, 3, true, fire_button.get_global_rect().get_center())
 	joystick._gui_input(_touch_event(1, true, joystick.size * 0.5))
 	joystick._gui_input(
-		_drag_event(1, joystick.size * 0.5 + Vector2(joystick.joystick_radius, 0),
-			Vector2(joystick.joystick_radius, 0))
+		_drag_event(
+			1,
+			joystick.size * 0.5 + Vector2(joystick.joystick_radius, 0),
+			Vector2(joystick.joystick_radius, 0)
+		)
 	)
 	if not _check(Input.is_action_pressed("run"), "Run should be held while its button is down."):
 		quit(1)
 		return
-	if not _check(Input.is_action_pressed("aim"), "Aim should work simultaneously with run."):
+	if not _check(Input.is_action_pressed("aim"), "Aim should work with run."):
 		quit(1)
 		return
-	if not _check(
-		Input.is_action_pressed("fire"),
-		"Fire should work simultaneously with aim and movement."
-	):
+	if not _check(Input.is_action_pressed("fire"), "Fire should work with aim and movement."):
 		quit(1)
 		return
-	if not _check(emitted_actions.has(&"fire"), "The fire button should emit a gameplay command."):
-		quit(1)
-		return
-	if not _check(player._touch_move_vector.x > 0.9, "Touch drag should move the virtual joystick."):
+	if not _check(player._touch_move_vector.x > 0.9, "The joystick should produce analog movement."):
 		quit(1)
 		return
 	await create_timer(0.2).timeout
@@ -89,53 +93,49 @@ func _run() -> void:
 	if not _check(player.velocity.length() > player.move_speed, "Run should increase movement speed."):
 		quit(1)
 		return
+	if not _check(emitted_actions.has(&"fire"), "Fire should emit its gameplay command."):
+		quit(1)
+		return
+
 	_send_button_touch(fire_button, 3, false, fire_button.get_global_rect().get_center())
-	_send_button_touch(aim_button, 2, false, aim_position)
-	_send_button_touch(action_cluster.get_node("Run"), 4, false, run_position)
-	joystick._gui_input(
-		_touch_event(1, false, joystick.size * 0.5 + Vector2(joystick.joystick_radius, 0))
-	)
-	var previous_yaw: float = player.camera_yaw
+	_send_button_touch(aim_button, 2, false, aim_button.get_global_rect().get_center())
+	_send_button_touch(run_button, 4, false, run_button.get_global_rect().get_center())
+	joystick._gui_input(_touch_event(1, false, joystick.size * 0.5))
+
+	var camera_yaw_before: float = player.camera_yaw
 	var camera_area: Control = controls.get_node("Controls/CameraDragArea")
 	camera_area._gui_input(_touch_event(5, true, Vector2(200, 100)))
 	camera_area._gui_input(_drag_event(5, Vector2(220, 100), Vector2(20, 0)))
 	camera_area._gui_input(_touch_event(5, false, Vector2(220, 100)))
-	if not _check(player.camera_yaw < 0.0, "Right-side camera drag should rotate the camera."):
-		quit(1)
-		return
 	if not _check(
-		player.camera_yaw < previous_yaw,
-		"Touch camera movement should update the camera yaw."
+		player.camera_yaw < camera_yaw_before,
+		"Right-side drag should rotate the camera."
 	):
 		quit(1)
 		return
 
-	var jump_button: Button = action_cluster.get_node("Jump")
-	var jump_position: Vector2 = jump_button.get_global_rect().get_center()
-	_send_button_touch(jump_button, 8, true, jump_position)
+	var jump_button: Button = controls_root.get_node("Jump")
+	_send_button_touch(jump_button, 8, true, jump_button.get_global_rect().get_center())
 	await create_timer(0.05).timeout
-	if not _check(player.velocity.y > 0.0, "The jump button should make the player jump."):
+	if not _check(player.velocity.y > 0.0, "Jump should move the player upward."):
 		quit(1)
 		return
-	_send_button_touch(jump_button, 8, false, jump_position)
+	_send_button_touch(jump_button, 8, false, jump_button.get_global_rect().get_center())
 
-	var crouch_button: Button = action_cluster.get_node("Crouch")
-	var crouch_position: Vector2 = crouch_button.get_global_rect().get_center()
-	_send_button_touch(crouch_button, 9, true, crouch_position)
+	var crouch_button: Button = controls_root.get_node("Crouch")
+	_send_button_touch(crouch_button, 9, true, crouch_button.get_global_rect().get_center())
 	await create_timer(0.2).timeout
-	var collider := player.get_node("CollisionShape3D")
 	if not _check(
-		is_equal_approx(collider.shape.height, player.crouched_height),
+		is_equal_approx(player.get_node("CollisionShape3D").shape.height, player.crouched_height),
 		"Crouch should resize the collider."
 	):
 		quit(1)
 		return
-	_send_button_touch(crouch_button, 9, false, crouch_position)
-	var flashlight_button: Button = action_cluster.get_node("Flashlight")
-	var flashlight_position: Vector2 = flashlight_button.get_global_rect().get_center()
-	_send_button_touch(flashlight_button, 6, true, flashlight_position)
-	_send_button_touch(flashlight_button, 6, false, flashlight_position)
-	await create_timer(0.2).timeout
+	_send_button_touch(crouch_button, 9, false, crouch_button.get_global_rect().get_center())
+	var flashlight_button: Button = controls_root.get_node("Flashlight")
+	_send_button_touch(flashlight_button, 6, true, flashlight_button.get_global_rect().get_center())
+	_send_button_touch(flashlight_button, 6, false, flashlight_button.get_global_rect().get_center())
+	await create_timer(0.05).timeout
 	if not _check(
 		player.get_node("CameraPivot/SpringArm3D/Camera3D/Flashlight").visible,
 		"Flashlight should toggle on."
@@ -143,54 +143,117 @@ func _run() -> void:
 		quit(1)
 		return
 
-	controls.settings_button.pressed.emit()
+	controls._toggle_customize()
+	if not _check(controls.is_customizing, "Customize Controls should open."):
+		quit(1)
+		return
+	var original_run_position: Vector2 = run_button.position
+	var original_run_size: Vector2 = run_button.size
+	var original_run_opacity: float = run_button.modulate.a
+	var original_aim_size: Vector2 = aim_button.size
+	var drag_start := run_button.get_global_rect().get_center()
+	controls._input(_touch_event(10, true, drag_start))
+	controls._input(_drag_event(10, drag_start + Vector2(24, 12), Vector2(24, 12)))
+	controls._input(_touch_event(10, false, drag_start + Vector2(24, 12)))
+	if not _check(
+		not run_button.position.is_equal_approx(original_run_position),
+		"Controls should be draggable in the live preview."
+	):
+		quit(1)
+		return
+	controls._select_control(&"run")
+	controls._on_selected_setting_changed(0.8, "x")
+	controls._on_selected_setting_changed(0.75, "y")
+	controls._on_selected_setting_changed(112.0, "size")
+	controls._on_selected_setting_changed(0.45, "opacity")
+	if not _check(
+		run_button.position != original_run_position
+		and is_equal_approx(run_button.size.x, 112.0)
+		and is_equal_approx(run_button.modulate.a, 0.45),
+		"Position, size, and opacity should update live."
+	):
+		quit(1)
+		return
+	if not _check(
+		is_equal_approx(aim_button.size.x, original_aim_size.x),
+		"Changing one control must not affect another."
+	):
+		quit(1)
+		return
+	var saved_config := ConfigFile.new()
+	if not _check(
+		saved_config.load(controls.SETTINGS_PATH) == OK
+		and is_equal_approx(saved_config.get_value("element:run", "size", 0.0), 112.0)
+		and is_equal_approx(saved_config.get_value("element:run", "opacity", 0.0), 0.45),
+		"Each control's settings should persist independently."
+	):
+		quit(1)
+		return
+	var controls_scene := load("res://scenes/ui/mobile_controls.tscn") as PackedScene
+	var restored_controls := controls_scene.instantiate()
+	root.add_child(restored_controls)
 	await process_frame
-	if not _check(controls._settings_panel.visible, "The control settings panel should open."):
-		quit(1)
-		return
+	await process_frame
+	var restored_run: Control = restored_controls.get_node("Controls/Run")
 	if not _check(
-		not action_cluster.visible,
-		"Gameplay buttons should not overlap the settings panel."
+		is_equal_approx(restored_run.size.x, 112.0)
+		and is_equal_approx(restored_run.modulate.a, 0.45),
+		"Saved control settings should load when the UI is recreated."
 	):
 		quit(1)
 		return
-	var sensitivity_slider: HSlider = controls._settings_sliders["camera_sensitivity"]["slider"]
-	var original_sensitivity: float = controls.camera_sensitivity
-	var slider_bounds := sensitivity_slider.get_global_rect()
-	var slider_ratio := 0.98 if original_sensitivity < 0.0055 else 0.02
-	sensitivity_slider._input(
-		_touch_event(
-			7,
-			true,
-			Vector2(
-				slider_bounds.position.x + slider_bounds.size.x * slider_ratio,
-				slider_bounds.get_center().y
-			)
-		)
-	)
-	sensitivity_slider._input(
-		_touch_event(
-			7,
-			false,
-			Vector2(
-				slider_bounds.position.x + slider_bounds.size.x * slider_ratio,
-				slider_bounds.get_center().y
-			)
-		)
+	restored_controls.queue_free()
+	controls._reset_control(&"run")
+	var run_default_position: Vector2 = (
+		Vector2(controls._custom_controls[&"run"]["default_position"]) * controls_root.size
 	)
 	if not _check(
-		not is_equal_approx(controls.camera_sensitivity, original_sensitivity),
-		"Touch sliders should update control sensitivity."
+		run_button.position.is_equal_approx(run_default_position)
+		and run_button.size.is_equal_approx(original_run_size)
+		and is_equal_approx(run_button.modulate.a, original_run_opacity),
+		"Reset should restore a single control's defaults."
 	):
 		quit(1)
 		return
-	sensitivity_slider.value = original_sensitivity
-	controls.settings_button.pressed.emit()
-	if not _check(action_cluster.visible, "Gameplay buttons should return when settings close."):
+	controls._set_control_visibility(false, &"heal")
+	if not _check(not controls_root.get_node("Heal").visible, "Optional controls should be hideable."):
+		quit(1)
+		return
+	controls._reset_control(&"heal")
+	if not _check(controls_root.get_node("Heal").visible, "Reset should restore visibility."):
+		quit(1)
+		return
+	controls._reset_all_controls()
+	if not _check(
+		run_button.position.is_equal_approx(run_default_position),
+		"Reset all should restore the default layout."
+	):
+		quit(1)
+		return
+	controls._toggle_customize()
+	if not _check(not controls.is_customizing, "Customize Controls should close."):
 		quit(1)
 		return
 
-	print("Touch controls smoke test passed.")
+	player.camera_yaw = 0.0
+	var forward_direction: Vector3 = player._get_move_direction(Vector2(0, 1))
+	if not _check(forward_direction.z < 0.0, "Joystick up must move forward (-Z)."):
+		quit(1)
+		return
+	var backward_direction: Vector3 = player._get_move_direction(Vector2(0, -1))
+	if not _check(backward_direction.z > 0.0, "Joystick down must move backward (+Z)."):
+		quit(1)
+		return
+	var left_direction: Vector3 = player._get_move_direction(Vector2.LEFT)
+	if not _check(left_direction.x < 0.0, "Joystick left must move left (-X)."):
+		quit(1)
+		return
+	var right_direction: Vector3 = player._get_move_direction(Vector2.RIGHT)
+	if not _check(right_direction.x > 0.0, "Joystick right must move right (+X)."):
+		quit(1)
+		return
+
+	print("Touch controls and four-direction movement tests passed.")
 	quit()
 
 
