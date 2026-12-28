@@ -1,83 +1,61 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/mobile_controls.gd" id="1_controls"]
+[ext_resource type="Script" path="res://scripts/ui/virtual_joystick.gd" id="2_joystick"]
+[ext_resource type="Script" path="res://scripts/ui/camera_drag_area.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/ui/touch_action_button.gd" id="4_touch_button"]
 
 [node name="MobileControls" type="CanvasLayer"]
 script = ExtResource("1_controls")
 
 [node name="Controls" type="Control" parent="."]
+unique_name_in_owner = true
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
+mouse_filter = 1
+
+[node name="CameraDragArea" type="Control" parent="Controls"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.38
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+script = ExtResource("3_camera")
 
 [node name="MovePad" type="Control" parent="Controls"]
+unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 2
+anchors_preset = 1
 anchor_top = 1.0
+anchor_right = 0.0
 anchor_bottom = 1.0
 offset_left = 24.0
-offset_top = -248.0
-offset_right = 248.0
-offset_bottom = -24.0
+offset_top = -220.0
+offset_right = 204.0
+offset_bottom = -36.0
 grow_vertical = 0
+mouse_filter = 1
 
-[node name="MoveForward" type="Button" parent="Controls/MovePad"]
+[node name="VirtualJoystick" type="Control" parent="Controls/MovePad"]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -48.0
-offset_top = 0.0
-offset_right = 48.0
-offset_bottom = 72.0
-text = "▲"
-
-[node name="MoveLeft" type="Button" parent="Controls/MovePad"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 4
-anchor_top = 0.5
-anchor_bottom = 0.5
-offset_left = 0.0
-offset_top = -36.0
-offset_right = 72.0
-offset_bottom = 36.0
-text = "◀"
-
-[node name="MoveRight" type="Button" parent="Controls/MovePad"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 6
-anchor_left = 1.0
-anchor_top = 0.5
+anchors_preset = 15
 anchor_right = 1.0
-anchor_bottom = 0.5
-offset_left = -72.0
-offset_top = -36.0
-offset_right = 0.0
-offset_bottom = 36.0
-text = "▶"
-
-[node name="MoveBack" type="Button" parent="Controls/MovePad"]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -48.0
-offset_top = -72.0
-offset_right = 48.0
-offset_bottom = 0.0
-text = "▼"
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+script = ExtResource("2_joystick")
 
-[node name="Jump" type="Button" parent="Controls"]
+[node name="ActionCluster" type="Control" parent="Controls"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 3
@@ -85,10 +63,148 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -152.0
-offset_top = -152.0
-offset_right = -48.0
-offset_bottom = -48.0
+offset_left = -270.0
+offset_top = -354.0
+offset_right = -12.0
+offset_bottom = -12.0
 grow_horizontal = 0
 grow_vertical = 0
-text = "قفز"
+mouse_filter = 1
+
+[node name="Run" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 76.0
+offset_bottom = 76.0
+text = "RUN"
+metadata/action_name = "run"
+
+[node name="Crouch" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 88.0
+offset_top = 0.0
+offset_right = 164.0
+offset_bottom = 76.0
+text = "LOW"
+metadata/action_name = "crouch"
+
+[node name="Interact" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 176.0
+offset_top = 0.0
+offset_right = 252.0
+offset_bottom = 76.0
+text = "USE"
+metadata/action_name = "interact"
+
+[node name="Reload" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 88.0
+offset_right = 76.0
+offset_bottom = 164.0
+text = "LOAD"
+metadata/action_name = "reload"
+
+[node name="Melee" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 88.0
+offset_top = 88.0
+offset_right = 164.0
+offset_bottom = 164.0
+text = "MELEE"
+metadata/action_name = "melee"
+
+[node name="SwitchWeapon" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 176.0
+offset_top = 88.0
+offset_right = 252.0
+offset_bottom = 164.0
+text = "SWAP"
+metadata/action_name = "switch_weapon"
+
+[node name="Flashlight" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 176.0
+offset_right = 76.0
+offset_bottom = 252.0
+text = "LIGHT"
+metadata/action_name = "flashlight"
+
+[node name="Heal" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 88.0
+offset_top = 176.0
+offset_right = 164.0
+offset_bottom = 252.0
+text = "HEAL"
+metadata/action_name = "heal"
+
+[node name="Aim" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 264.0
+offset_right = 76.0
+offset_bottom = 340.0
+text = "AIM"
+metadata/action_name = "aim"
+
+[node name="Fire" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 88.0
+offset_top = 264.0
+offset_right = 164.0
+offset_bottom = 340.0
+text = "FIRE"
+metadata/action_name = "fire"
+
+[node name="Jump" type="Button" parent="Controls/ActionCluster"]
+script = ExtResource("4_touch_button")
+layout_mode = 1
+anchors_preset = 0
+offset_left = 176.0
+offset_top = 264.0
+offset_right = 252.0
+offset_bottom = 340.0
+text = "JUMP"
+metadata/action_name = "jump"
+
+[node name="SettingsButton" type="Button" parent="Controls"]
+script = ExtResource("4_touch_button")
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_left = -60.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 60.0
+grow_horizontal = 0
+grow_vertical = 1
+text = "⚙"
