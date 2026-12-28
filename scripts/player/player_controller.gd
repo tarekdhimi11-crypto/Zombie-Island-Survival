@@ -1,16 +1,33 @@
 extends CharacterBody3D
 
+signal gameplay_action_requested(action_name: StringName)
+
 @export var move_speed: float = 5.0
+@export_range(1.0, 2.5, 0.05) var run_speed_multiplier: float = 1.65
+@export_range(0.25, 0.9, 0.05) var crouch_speed_multiplier: float = 0.55
+@export_range(0.9, 1.6, 0.05) var crouched_height: float = 1.2
 @export var jump_velocity: float = 4.5
 @export var mouse_sensitivity: float = 0.0025
 @export var camera_smoothing: float = 12.0
 @export var turn_smoothing: float = 12.0
+@export_range(40.0, 70.0, 1.0) var aim_camera_fov: float = 52.0
+@export_range(0.001, 0.01, 0.0005) var camera_sensitivity: float = 0.004
+@export_range(0.0005, 0.006, 0.00025) var aim_sensitivity: float = 0.00175
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var spring_arm: SpringArm3D = $CameraPivot/SpringArm3D
+@onready var camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+@onready var collision_shape: CollisionShape3D = $CollisionShape3D
+@onready var body_mesh: MeshInstance3D = $Body
+@onready var flashlight: SpotLight3D = $CameraPivot/SpringArm3D/Camera3D/Flashlight
 
 var camera_yaw: float = 0.0
 var camera_pitch: float = -0.16
+var _touch_move_vector := Vector2.ZERO
+var _standing_height := 1.8
+var _standing_body_scale := Vector3.ONE
+var _is_crouching := false
+var _default_camera_fov := 70.0
 
 
 func _ready() -> void:
@@ -18,40 +35,71 @@ func _ready() -> void:
 	camera_pivot.global_rotation.y = camera_yaw
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.rotation.x = camera_pitch
+	add_to_group("player")
+	_default_camera_fov = camera.fov
+	_standing_body_scale = body_mesh.scale
+	var capsule := collision_shape.shape as CapsuleShape3D
+	if capsule != null:
+		collision_shape.shape = capsule.duplicate()
+		_standing_height = capsule.height
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		if not OS.has_feature("mobile"):
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		camera_yaw -= event.relative.x * mouse_sensitivity
-		camera_pitch = clampf(
-			camera_pitch - event.relative.y * mouse_sensitivity,
-			deg_to_rad(-35.0),
-			deg_to_rad(20.0)
-		)
+		_apply_camera_delta(event.relative, mouse_sensitivity)
+
+
+func set_touch_move_vector(value: Vector2) -> void:
+	_touch_move_vector = value.limit_length(1.0)
+
+
+func rotate_camera_by_touch(relative: Vector2) -> void:
+	var sensitivity := aim_sensitivity if Input.is_action_pressed("aim") else camera_sensitivity
+	_apply_camera_delta(relative, sensitivity)
+
+
+func set_touch_sensitivities(camera_value: float, aim_value: float) -> void:
+	camera_sensitivity = camera_value
+	aim_sensitivity = aim_value
+
+
+func receive_mobile_action(action_name: StringName) -> void:
+	gameplay_action_requested.emit(action_name)
 
 
 func _physics_process(delta: float) -> void:
-	var input_vector := Input.get_vector(
+	var keyboard_vector := Input.get_vector(
 		"move_left",
 		"move_right",
 		"move_forward",
 		"move_back"
 	)
+	var input_vector := (
+		_touch_move_vector
+		if _touch_move_vector.length_squared() > 0.001
+		else keyboard_vector
+	).limit_length(1.0)
 	var camera_basis := Basis(Vector3.UP, camera_yaw)
 	var move_direction := camera_basis * Vector3(input_vector.x, 0.0, input_vector.y)
-	move_direction = move_direction.normalized()
 
+	_update_crouch()
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	elif Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
 
-	velocity.x = move_direction.x * move_speed
-	velocity.z = move_direction.z * move_speed
+	var current_speed := move_speed
+	if _is_crouching:
+		current_speed *= crouch_speed_multiplier
+	elif Input.is_action_pressed("run"):
+		current_speed *= run_speed_multiplier
+	velocity.x = move_direction.x * current_speed
+	velocity.z = move_direction.z * current_speed
 	move_and_slide()
 
 	if move_direction.length_squared() > 0.001:
@@ -63,10 +111,48 @@ func _physics_process(delta: float) -> void:
 		_blend(camera_smoothing, delta)
 	)
 	camera_pivot.global_rotation.y = camera_yaw
+	var target_fov := aim_camera_fov if Input.is_action_pressed("aim") else _default_camera_fov
+	camera.fov = lerpf(camera.fov, target_fov, _blend(camera_smoothing, delta))
+	if Input.is_action_just_pressed("flashlight"):
+		flashlight.visible = not flashlight.visible
 	spring_arm.rotation.x = lerp_angle(
 		spring_arm.rotation.x,
 		camera_pitch,
 		_blend(camera_smoothing, delta)
+	)
+
+
+func _update_crouch() -> void:
+	var wants_crouch := Input.is_action_pressed("crouch")
+	if wants_crouch == _is_crouching:
+		return
+
+	var capsule := collision_shape.shape as CapsuleShape3D
+	if capsule == null:
+		return
+	if not wants_crouch and test_move(
+		global_transform,
+		Vector3.UP * (_standing_height - crouched_height)
+	):
+		return
+
+	_is_crouching = wants_crouch
+	capsule.height = crouched_height if _is_crouching else _standing_height
+	collision_shape.position.y = capsule.height * 0.5
+	body_mesh.scale = (
+		_standing_body_scale * Vector3(1.0, 0.68, 1.0)
+		if _is_crouching
+		else _standing_body_scale
+	)
+	body_mesh.position.y = capsule.height * 0.5
+
+
+func _apply_camera_delta(relative: Vector2, sensitivity: float) -> void:
+	camera_yaw -= relative.x * sensitivity
+	camera_pitch = clampf(
+		camera_pitch - relative.y * sensitivity,
+		deg_to_rad(-35.0),
+		deg_to_rad(20.0)
 	)
 
 
