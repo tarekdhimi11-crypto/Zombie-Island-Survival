@@ -13,6 +13,8 @@ var _value := Vector2.ZERO
 
 
 func _gui_input(event: InputEvent) -> void:
+	if _is_customizing():
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _touch_index == -1:
 			_touch_index = event.index
@@ -42,6 +44,11 @@ func _notification(what: int) -> void:
 		_touch_index = -1
 		_mouse_held = false
 		_set_value(Vector2.ZERO)
+
+
+func _is_customizing() -> bool:
+	var controls := get_tree().get_first_node_in_group("touch_controls")
+	return controls != null and controls.is_customizing
 
 
 func _update_value(pointer_position: Vector2) -> void:

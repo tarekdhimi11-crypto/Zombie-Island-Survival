@@ -84,8 +84,7 @@ func _physics_process(delta: float) -> void:
 		if _touch_move_vector.length_squared() > 0.001
 		else keyboard_vector
 	).limit_length(1.0)
-	var camera_basis := Basis(Vector3.UP, camera_yaw)
-	var move_direction := camera_basis * Vector3(input_vector.x, 0.0, input_vector.y)
+	var move_direction := _get_move_direction(input_vector)
 
 	_update_crouch()
 	if not is_on_floor():
@@ -154,6 +153,11 @@ func _apply_camera_delta(relative: Vector2, sensitivity: float) -> void:
 		deg_to_rad(-35.0),
 		deg_to_rad(20.0)
 	)
+
+
+func _get_move_direction(input_vector: Vector2) -> Vector3:
+	var camera_basis := Basis(Vector3.UP, camera_yaw)
+	return camera_basis * Vector3(input_vector.x, 0.0, -input_vector.y)
 
 
 func _blend(speed: float, delta: float) -> float:
