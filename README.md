@@ -1,8 +1,9 @@
 # Zombie Island Survival
 
 A Godot 4 project foundation for a 3D Android survival game. It contains a
-lightweight test island and an articulated low-poly player prototype with
-control-driven animations; it is not the full game.
+lightweight test island and an articulated, detailed low-poly player graybox
+with control-driven animations; it is not a finished realistic character asset
+or the full game.
 
 ## Requirements
 
@@ -41,8 +42,10 @@ scripts/
 ui/
 ```
 
-The scene geometry and materials are built from primitive placeholder shapes.
-No external or copyrighted assets are included. The project uses Godot's
-Compatibility renderer, modest shadow-map settings, and no 3D MSAA to keep the
-initial scene suitable for low-end phones. Android export presets, touch
-controls, and game systems are intentionally not part of this foundation.
+The player prototype adds layered clothing, facial features, articulated arms,
+hand attachments, and a two-handed rifle pose using procedural low-poly
+geometry. It remains a graybox rather than a production-quality realistic
+character: no suitable externally licensed character model or animation pack is
+included in this repository. No copyrighted third-party assets are included.
+The project uses Godot's Compatibility renderer, modest shadow-map settings,
+and no 3D MSAA to keep the scene suitable for low-end phones.

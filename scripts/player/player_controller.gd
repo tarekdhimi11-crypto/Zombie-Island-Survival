@@ -109,7 +109,7 @@ func _physics_process(delta: float) -> void:
 	character.set_movement_state(movement_state, Input.is_action_pressed("aim"))
 
 	if move_direction.length_squared() > 0.001:
-		var target_yaw := atan2(move_direction.x, -move_direction.z)
+		var target_yaw := _get_facing_yaw(move_direction)
 		rotation.y = lerp_angle(rotation.y, target_yaw, _blend(turn_smoothing, delta))
 
 	camera_pivot.global_position = camera_pivot.global_position.lerp(
@@ -173,6 +173,10 @@ func _apply_camera_delta(relative: Vector2, sensitivity: float) -> void:
 func _get_move_direction(input_vector: Vector2) -> Vector3:
 	var camera_basis := Basis(Vector3.UP, camera_yaw)
 	return camera_basis * Vector3(input_vector.x, 0.0, -input_vector.y)
+
+
+func _get_facing_yaw(move_direction: Vector3) -> float:
+	return atan2(-move_direction.x, -move_direction.z)
 
 
 func _blend(speed: float, delta: float) -> float:
