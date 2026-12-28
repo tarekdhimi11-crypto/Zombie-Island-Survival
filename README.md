@@ -27,6 +27,8 @@ or the full game.
    `godot --headless --path . --script res://tests/touch_controls_smoke.gd`.
 7. Run the character-animation smoke test with
    `godot --headless --path . --script res://tests/player_animation_smoke.gd`.
+8. Run the island-layout smoke test with
+   `godot --headless --path . --script res://tests/island_layout_smoke.gd`.
 
 ## Project layout
 
@@ -34,11 +36,22 @@ or the full game.
 assets/
   materials/
   models/
+docs/                 # Proposed island design and top-down schematic
 resources/
 scenes/
   player/
+  ui/
+  world/
+    island_map.tscn   # Graybox prototype (unchanged by the design PR)
+    zones/            # One scene per island zone (see docs/ISLAND_DESIGN.md)
 scripts/
   player/
+  ui/
+  world/
+    island_layout.gd  # Island layout data (single source of truth)
+    zone_manager.gd   # Zone streaming (load/unload by distance)
+    zones/            # Zone scene base script
+tests/
 ui/
 ```
 

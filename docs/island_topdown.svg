@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Top-down schematic of Zombie Island Survival island (2400 x 1800 m).
+     Scale: 0.5 px per meter. X east (+), Z south (+), north = -Z (up).
+     Data source: docs/ISLAND_DESIGN.md / scripts/world/island_layout.gd -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="Tahoma, 'Segoe UI', sans-serif">
+  <defs>
+    <pattern id="grid" width="200" height="200" patternUnits="userSpaceOnUse">
+      <path d="M200 0H0V200" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Sea -->
+  <rect x="0" y="0" width="1200" height="900" fill="#2e4a52"/>
+  <text x="600" y="40" text-anchor="middle" fill="#9fc3cc" font-size="20" letter-spacing="4">البحر</text>
+
+  <!-- Beach ring -->
+  <path d="M120,90 Q600,30 1080,90 Q1170,300 1080,520 Q1050,800 600,845 Q150,800 120,520 Q30,300 120,90 Z" fill="#8a7a5c"/>
+  <!-- Island landmass -->
+  <path d="M150,120 Q600,65 1050,120 Q1135,310 1050,520 Q1020,770 600,815 Q180,770 150,520 Q65,310 150,120 Z" fill="#4a5d3f"/>
+
+  <!-- Northern ridge (150-180 m) -->
+  <path d="M380,150 Q600,105 820,150 Q760,210 600,205 Q440,210 380,150 Z" fill="#5d5648" opacity="0.85"/>
+  <text x="600" y="165" text-anchor="middle" fill="#d8d2c2" font-size="13">القمة الشمالية 150–180 م</text>
+
+  <!-- Gorge (X~620, floor 5 m) -->
+  <rect x="892" y="400" width="36" height="275" fill="#3a3a38"/>
+  <text x="910" y="470" text-anchor="middle" fill="#b8b2a2" font-size="11" transform="rotate(-90 910 470)">الوادي</text>
+
+  <!-- Zone 2: Forest -->
+  <rect x="257.5" y="372.5" width="325" height="275" fill="#3d4f35" stroke="#2c3a26" stroke-width="2"/>
+  <!-- Zone 1: Residential -->
+  <rect x="77.5" y="615" width="175" height="150" fill="#55663f" stroke="#3d4a2c" stroke-width="2"/>
+  <!-- Zone 3: Town -->
+  <rect x="582.5" y="490" width="225" height="200" fill="#6b6257" stroke="#4d463d" stroke-width="2"/>
+  <!-- Zone 4: Medical -->
+  <rect x="665" y="250" width="90" height="80" fill="#7a6a5f" stroke="#5a4d44" stroke-width="2"/>
+  <!-- Zone 5: Bridge area -->
+  <rect x="865" y="495" width="90" height="60" fill="#5d5648" stroke="#443f33" stroke-width="2"/>
+  <!-- Zone 6: Coastal village -->
+  <rect x="992.5" y="525" width="175" height="150" fill="#6f6a55" stroke="#514d3c" stroke-width="2"/>
+  <!-- Zone 7: Harbor -->
+  <rect x="1000" y="247.5" width="150" height="125" fill="#5f6a66" stroke="#454f4b" stroke-width="2"/>
+
+  <!-- Roads (asphalt) -->
+  <g fill="none" stroke="#3a3a38" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- R1 main road -->
+    <polyline points="252.5,690 300,685 360,665 425,650 500,640 550,630 582.5,620 630,615 675,610 695,600"/>
+    <!-- R3 medical road -->
+    <polyline points="695,490 700,440 680,405 720,375 700,350 710,330"/>
+    <!-- R4 bridge approaches -->
+    <polyline points="807.5,550 840,545 865,540 887.5,540"/>
+    <polyline points="932.5,540 955,540 980,550 992.5,560"/>
+    <!-- R5 coastal road -->
+    <polyline points="1100,525 1125,480 1115,430 1130,390 1100,372.5 1090,340 1075,310"/>
+  </g>
+  <!-- Bridge deck -->
+  <rect x="887.5" y="536" width="45" height="8" fill="#8a6a3f" stroke="#5d4a2c" stroke-width="1"/>
+  <!-- Local connectors inside zones (same XZ data as island_layout.gd) -->
+  <g fill="none" stroke="#3a3a38" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <polyline points="150,710 180,702.5 215,695 252.5,690"/>
+    <polyline points="200,615 187.5,645 172.5,675 150,710"/>
+    <polyline points="695,600 695,560 695,490"/>
+    <polyline points="695,600 735,582.5 775,565 807.5,550"/>
+    <polyline points="690,330 710,330 710,320 710,290"/>
+    <polyline points="710,290 755,290"/>
+    <polyline points="992.5,560 1025,567.5 1060,575 1100,525"/>
+    <polyline points="1060,575 1075,590 1090,610"/>
+    <polyline points="1000,300 1025,305 1075,310 1100,310 1125,310"/>
+  </g>
+  <!-- Trails (dirt) -->
+  <g fill="none" stroke="#a08a64" stroke-width="3" stroke-dasharray="8 5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- R2 forest trail -->
+    <polyline points="200,615 250,575 310,540 375,510 450,480 525,450 600,420 665,360 690,330"/>
+    <!-- R6 ridge trail -->
+    <polyline points="755,290 810,270 870,285 930,260 990,280 1000,300"/>
+  </g>
+
+  <!-- Zone labels -->
+  <g text-anchor="middle">
+    <circle cx="165" cy="680" r="14" fill="#22281a"/><text x="165" y="686" fill="#e8e4d4" font-size="15" font-weight="bold">1</text>
+    <text x="165" y="712" fill="#e8e4d4" font-size="14">الحي السكني</text>
+    <text x="165" y="730" fill="#c9c4ae" font-size="11">10–25 م · البداية</text>
+
+    <circle cx="420" cy="500" r="14" fill="#22281a"/><text x="420" y="506" fill="#e8e4d4" font-size="15" font-weight="bold">2</text>
+    <text x="420" y="532" fill="#e8e4d4" font-size="14">الغابة</text>
+    <text x="420" y="550" fill="#c9c4ae" font-size="11">20–90 م</text>
+
+    <circle cx="695" cy="580" r="14" fill="#22281a"/><text x="695" y="586" fill="#e8e4d4" font-size="15" font-weight="bold">3</text>
+    <text x="695" y="612" fill="#e8e4d4" font-size="14">البلدة المهجورة</text>
+    <text x="695" y="630" fill="#c9c4ae" font-size="11">15–35 م</text>
+
+    <circle cx="710" cy="285" r="12" fill="#22281a"/><text x="710" y="290" fill="#e8e4d4" font-size="13" font-weight="bold">4</text>
+    <text x="710" y="310" fill="#e8e4d4" font-size="11">المنشأة الطبية</text>
+    <text x="710" y="324" fill="#c9c4ae" font-size="10">70–110 م</text>
+
+    <circle cx="910" cy="520" r="12" fill="#22281a"/><text x="910" y="525" fill="#e8e4d4" font-size="13" font-weight="bold">5</text>
+    <text x="910" y="542" fill="#e8e4d4" font-size="11">الجسر</text>
+
+    <circle cx="1080" cy="590" r="14" fill="#22281a"/><text x="1080" y="596" fill="#e8e4d4" font-size="15" font-weight="bold">6</text>
+    <text x="1080" y="622" fill="#e8e4d4" font-size="13">القرية الساحلية</text>
+    <text x="1080" y="640" fill="#c9c4ae" font-size="11">5–25 م</text>
+
+    <circle cx="1075" cy="300" r="14" fill="#22281a"/><text x="1075" y="306" fill="#e8e4d4" font-size="15" font-weight="bold">7</text>
+    <text x="1075" y="332" fill="#e8e4d4" font-size="13">الميناء</text>
+    <text x="1075" y="350" fill="#c9c4ae" font-size="11">2–12 م · النهاية</text>
+  </g>
+
+  <!-- Landmarks -->
+  <g fill="#e8e4d4" font-size="10">
+    <circle cx="150" cy="650" r="3.5"/><text x="158" y="654">منزل البطل والشرفة</text>
+    <circle cx="835" cy="590" r="3.5"/><text x="843" y="594">محطة الوقود</text>
+    <circle cx="695" cy="600" r="3.5"/><text x="703" y="604">ساحة البلدة</text>
+    <circle cx="910" cy="540" r="3.5"/><text x="918" y="544">انهيار الجسر</text>
+    <circle cx="990" cy="610" r="3.5"/><text x="998" y="614">منزل الأم والطفلة</text>
+    <circle cx="1140" cy="310" r="3.5"/><text x="1148" y="314">القارب</text>
+  </g>
+
+  <!-- Grid overlay -->
+  <rect x="0" y="0" width="1200" height="900" fill="url(#grid)"/>
+  <g fill="#ffffff" fill-opacity="0.55" font-size="10">
+    <text x="204" y="14">X=-800</text><text x="404" y="14">X=-400</text><text x="604" y="14">X=0</text>
+    <text x="804" y="14">X=400</text><text x="1004" y="14">X=800</text>
+    <text x="6" y="204">Z=-500</text><text x="6" y="404">Z=-100</text><text x="6" y="604">Z=300</text><text x="6" y="804">Z=700</text>
+  </g>
+
+  <!-- Compass -->
+  <g transform="translate(60,120)">
+    <circle r="26" fill="#22281a" fill-opacity="0.75"/>
+    <path d="M0,-18 L6,4 L0,0 L-6,4 Z" fill="#e8e4d4"/>
+    <text y="20" text-anchor="middle" fill="#e8e4d4" font-size="11">شمال</text>
+  </g>
+
+  <!-- Scale bar (0-500 m) -->
+  <g transform="translate(40,860)">
+    <rect x="0" y="0" width="250" height="8" fill="#e8e4d4"/>
+    <rect x="0" y="0" width="125" height="8" fill="#22281a"/>
+    <text x="0" y="-6" fill="#e8e4d4" font-size="11">0</text>
+    <text x="125" y="-6" text-anchor="middle" fill="#e8e4d4" font-size="11">250 م</text>
+    <text x="250" y="-6" text-anchor="end" fill="#e8e4d4" font-size="11">500 م</text>
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="880" text-anchor="middle" fill="#e8e4d4" font-size="16" font-weight="bold">مخطط الجزيرة العلوي — Zombie Island Survival (2400 × 1800 م)</text>
+</svg>
