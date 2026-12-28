@@ -14,9 +14,9 @@
   <text x="600" y="40" text-anchor="middle" fill="#9fc3cc" font-size="20" letter-spacing="4">البحر</text>
 
   <!-- Beach ring -->
-  <path d="M120,90 Q600,30 1080,90 Q1170,300 1080,520 Q1050,800 600,845 Q150,800 120,520 Q30,300 120,90 Z" fill="#8a7a5c"/>
-  <!-- Island landmass -->
-  <path d="M150,120 Q600,65 1050,120 Q1135,310 1050,520 Q1020,770 600,815 Q180,770 150,520 Q65,310 150,120 Z" fill="#4a5d3f"/>
+  <path d="M110,80 Q600,25 1090,80 Q1195,180 1195,300 L1195,720 Q1150,825 600,855 L35,810 L35,300 Q35,180 110,80 Z" fill="#8a7a5c"/>
+  <!-- Island landmass; the coastline contains every zone footprint and road. -->
+  <path d="M130,110 Q600,60 1070,110 Q1170,190 1170,300 L1170,700 Q1130,790 600,825 L60,780 L60,300 Q60,190 130,110 Z" fill="#4a5d3f"/>
 
   <!-- Northern ridge (150-180 m) -->
   <path d="M380,150 Q600,105 820,150 Q760,210 600,205 Q440,210 380,150 Z" fill="#5d5648" opacity="0.85"/>
