@@ -39,8 +39,24 @@ func _run() -> void:
 			return
 
 	if not _check(
-		character.get_node("Rig/Torso/RightArm/Forearm/Firearm") != null,
-		"The firearm should attach to the character hand."
+		character.get_node("Rig/Torso/RightArm/Hand/Firearm") != null,
+		"The firearm should attach to the right hand."
+	):
+		quit(1)
+		return
+	if not _check(
+		character.get_node("Rig/Torso/RightArm/Hand/Firearm/SupportHandAttachment") != null,
+		"The left support hand should remain attached to the rifle handguard."
+	):
+		quit(1)
+		return
+	var support_arm_hand: Node3D = character.get_node("Rig/Torso/LeftArm/Hand")
+	var rifle_support_hand: Node3D = character.get_node(
+		"Rig/Torso/RightArm/Hand/Firearm/SupportHandAttachment"
+	)
+	if not _check(
+		support_arm_hand.global_position.distance_to(rifle_support_hand.global_position) < 0.03,
+		"The support arm should meet the hand attachment at the handguard."
 	):
 		quit(1)
 		return
@@ -54,6 +70,13 @@ func _run() -> void:
 		return
 	character.set_movement_state(&"run", false)
 	if not _check(animation_player.current_animation == &"run", "Run input should select Run."):
+		quit(1)
+		return
+	await process_frame
+	if not _check(
+		support_arm_hand.global_position.distance_to(rifle_support_hand.global_position) < 0.001,
+		"The support hand should track the handguard during locomotion."
+	):
 		quit(1)
 		return
 	Input.action_press(&"aim")

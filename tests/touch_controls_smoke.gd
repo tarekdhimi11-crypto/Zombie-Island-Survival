@@ -251,24 +251,47 @@ func _run() -> void:
 		return
 
 	player.camera_yaw = 0.0
-	var forward_direction: Vector3 = player._get_move_direction(Vector2(0, 1))
-	if not _check(forward_direction.z < 0.0, "Joystick up must move forward (-Z)."):
-		quit(1)
-		return
-	var backward_direction: Vector3 = player._get_move_direction(Vector2(0, -1))
-	if not _check(backward_direction.z > 0.0, "Joystick down must move backward (+Z)."):
-		quit(1)
-		return
-	var left_direction: Vector3 = player._get_move_direction(Vector2.LEFT)
-	if not _check(left_direction.x < 0.0, "Joystick left must move left (-X)."):
-		quit(1)
-		return
-	var right_direction: Vector3 = player._get_move_direction(Vector2.RIGHT)
-	if not _check(right_direction.x > 0.0, "Joystick right must move right (+X)."):
-		quit(1)
-		return
+	var directions: Array[Vector2] = [
+		Vector2.UP,
+		Vector2.DOWN,
+		Vector2.LEFT,
+		Vector2.RIGHT,
+		Vector2(-1, 1).normalized(),
+		Vector2(1, 1).normalized(),
+		Vector2(-1, -1).normalized(),
+		Vector2(1, -1).normalized(),
+	]
+	for input_direction in directions:
+		var movement: Vector3 = player._get_move_direction(input_direction)
+		var expected := Vector3(input_direction.x, 0.0, -input_direction.y)
+		if not _check(
+			movement.is_equal_approx(expected),
+			"Movement should preserve all eight joystick directions."
+		):
+			quit(1)
+			return
+		var facing_yaw: float = player._get_facing_yaw(movement)
+		var facing_direction: Vector3 = Basis(Vector3.UP, facing_yaw) * Vector3.FORWARD
+		if not _check(
+			facing_direction.normalized().dot(movement.normalized()) > 0.999,
+			"Character should face the movement direction, including diagonals."
+		):
+			quit(1)
+			return
 
-	print("Touch controls and four-direction movement tests passed.")
+	player.camera_yaw = 0.73
+	for input_direction in directions:
+		var movement: Vector3 = player._get_move_direction(input_direction)
+		var facing_yaw: float = player._get_facing_yaw(movement)
+		var facing_direction: Vector3 = Basis(Vector3.UP, facing_yaw) * Vector3.FORWARD
+		if not _check(
+			facing_direction.normalized().dot(movement.normalized()) > 0.999,
+			"Facing should follow movement after rotating the camera."
+		):
+			quit(1)
+			return
+
+	print("Touch controls and eight-direction facing tests passed.")
 	quit()
 
 
