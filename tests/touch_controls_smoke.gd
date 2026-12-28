@@ -16,12 +16,14 @@ func _run() -> void:
 	await process_frame
 
 	var player := main.get_node("Player")
+	var character: PlayerCharacterPrototype = player.get_node("VisualRoot")
 	var controls := main.get_node("MobileControls")
 	var joystick: Control = controls.get_node("Controls/MovePad/VirtualJoystick")
 	var controls_root: Control = controls.get_node("Controls")
 	var run_button: Button = controls_root.get_node("Run")
 	var aim_button: Button = controls_root.get_node("Aim")
 	var fire_button: Button = controls_root.get_node("Fire")
+	var run_style := run_button.get_theme_stylebox("normal") as StyleBoxFlat
 
 	if not _check(controls.visible, "Touch controls should be visible in the test build."):
 		quit(1)
@@ -29,6 +31,12 @@ func _run() -> void:
 	if not _check(
 		controls._custom_controls.size() == 12,
 		"Every gameplay control should be independently customizable."
+	):
+		quit(1)
+		return
+	if not _check(
+		run_button.text.is_empty() and run_style.corner_radius_top_left >= 48,
+		"Gameplay controls should use icon-only circular buttons."
 	):
 		quit(1)
 		return
@@ -62,6 +70,7 @@ func _run() -> void:
 	if not _check(emitted_actions.has(&"interact"), "Interact should emit its gameplay command."):
 		quit(1)
 		return
+	await create_timer(1.0).timeout
 
 	_send_button_touch(run_button, 4, true, run_button.get_global_rect().get_center())
 	_send_button_touch(aim_button, 2, true, aim_button.get_global_rect().get_center())
@@ -81,6 +90,12 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _check(Input.is_action_pressed("fire"), "Fire should work with aim and movement."):
+		quit(1)
+		return
+	if not _check(
+		character.animation_player.current_animation == &"shoot",
+		"Firing should trigger the shoot animation."
+	):
 		quit(1)
 		return
 	if not _check(player._touch_move_vector.x > 0.9, "The joystick should produce analog movement."):

@@ -64,6 +64,7 @@ func _ready() -> void:
 	camera_area.camera_dragged.connect(_on_camera_dragged)
 	customize_button.pressed.connect(_toggle_customize)
 	_bind_action_buttons()
+	_style_action_buttons()
 	_build_customize_panel()
 	_select_control(_selected_id)
 	set_process_input(true)
@@ -184,6 +185,31 @@ func _bind_action_buttons() -> void:
 		button.button_up.connect(_on_action_up.bind(action_name))
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_on_action_tapped.bind(action_name))
+
+
+func _style_action_buttons() -> void:
+	for entry in _custom_controls.values():
+		var button: Control = entry["control"]
+		if not button is Button or button.get_meta("action_name", "") == "":
+			continue
+		var circle := StyleBoxFlat.new()
+		circle.bg_color = Color(0.09, 0.13, 0.14, 0.86)
+		circle.border_color = Color(0.67, 0.69, 0.62, 0.8)
+		circle.set_border_width_all(2)
+		circle.set_corner_radius_all(100)
+		circle.content_margin_left = 2.0
+		circle.content_margin_right = 2.0
+		circle.content_margin_top = 2.0
+		circle.content_margin_bottom = 2.0
+		var pressed := circle.duplicate() as StyleBoxFlat
+		pressed.bg_color = Color(0.32, 0.23, 0.17, 0.96)
+		pressed.border_color = Color(0.95, 0.73, 0.43, 1.0)
+		button.add_theme_stylebox_override("normal", circle)
+		button.add_theme_stylebox_override("hover", circle)
+		button.add_theme_stylebox_override("pressed", pressed)
+		button.add_theme_color_override("font_color", Color(0.91, 0.91, 0.84))
+		button.add_theme_color_override("font_pressed_color", Color(1, 0.8, 0.53))
+		button.custom_minimum_size = Vector2(48, 48)
 
 
 func _on_action_down(action_name: StringName) -> void:
@@ -390,6 +416,8 @@ func _on_selected_setting_changed(value: float, setting: String) -> void:
 			control.size = Vector2(value, value)
 			if _selected_id == &"move":
 				joystick.joystick_radius = value * 0.48
+			else:
+				_style_action_buttons()
 		"opacity":
 			if control.has_method("set_touch_opacity"):
 				control.set_touch_opacity(value)
@@ -470,6 +498,7 @@ func _reset_control(item_id: StringName) -> void:
 	control.position = Vector2(entry["default_position"]) * controls_root.size
 	control.size = entry["default_size"]
 	control.visible = entry["default_visible"]
+	_style_action_buttons()
 	if control.has_method("set_touch_opacity"):
 		control.set_touch_opacity(entry["default_opacity"])
 	else:
@@ -501,6 +530,7 @@ func _reset_all_controls() -> void:
 		_custom_controls[item_id]["visible"] = entry["default_visible"]
 		if item_id == &"move":
 			joystick.joystick_radius = control.size.x * 0.48
+	_style_action_buttons()
 	_update_row_visibility_all()
 	_select_control(_selected_id)
 	_save_settings()
@@ -603,6 +633,8 @@ func _load_settings() -> void:
 			config.get_value(section, "size", control.size.x), 48.0, 140.0
 		)
 		control.size = Vector2(element_size, element_size)
+		if item_id != &"move":
+			_style_action_buttons()
 		var opacity: float = clampf(
 			config.get_value(section, "opacity", entry["default_opacity"]), 0.15, 1.0
 		)
