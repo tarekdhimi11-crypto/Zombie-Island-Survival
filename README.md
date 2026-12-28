@@ -30,6 +30,9 @@ or the full game.
 8. Run the island-layout smoke test with
    `godot --headless --path . --script res://tests/island_layout_smoke.gd`.
 
+For a step-by-step guide to running the project, its tests, and reviewing the
+proposed island design, see [docs/HOW_TO_TRY.md](docs/HOW_TO_TRY.md).
+
 ## Project layout
 
 ```text
