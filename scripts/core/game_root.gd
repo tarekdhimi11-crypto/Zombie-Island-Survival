@@ -75,6 +75,9 @@ func _ready() -> void:
 	var cam3d := _player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
 	if cam3d != null:
 		cam3d.current = true
+	var loading_screen := get_tree().get_first_node_in_group("loading_screen")
+	if loading_screen != null and loading_screen.has_method("set_progress"):
+		loading_screen.call("set_progress", 0.96, "بناء الجزيرة")
 	var streamer := get_tree().get_first_node_in_group("terrain_streamer")
 	if streamer != null and streamer.has_method("force_update_tiles"):
 		streamer.call("force_update_tiles")
@@ -89,6 +92,10 @@ func _ready() -> void:
 	)
 	_apply_settings()
 	GameState.set_paused(false)
+	if loading_screen != null and loading_screen.has_method("set_progress"):
+		loading_screen.call("set_progress", 1.0, "الدخول إلى الجزيرة")
+	if loading_screen != null and loading_screen.has_method("hide_loading"):
+		loading_screen.call_deferred("hide_loading")
 
 
 func _process(delta: float) -> void:

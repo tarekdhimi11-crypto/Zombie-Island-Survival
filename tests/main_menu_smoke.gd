@@ -170,6 +170,20 @@ func _run() -> void:
 	for clip in [&"sprint", &"land", &"hit", &"death", &"get_up", &"pickup"]:
 		_check(anim_player.has_animation(clip), "Player animation exists: %s" % clip)
 
+	# Loading overlay: persistent node with show/progress/hide API, so the
+	# player sees progress (never an empty blue screen) while entering.
+	var loading_script := load("res://scripts/ui/loading_screen.gd") as GDScript
+	var loading := loading_script.new() as CanvasLayer
+	get_tree().root.add_child(loading)
+	_check(loading != null and loading.is_in_group("loading_screen"), "Loading screen joins the loading_screen group.")
+	loading.call("show_loading", "جارٍ تحميل")
+	_check(bool(loading.call("is_showing")), "Loading screen shows on entry request.")
+	loading.call("set_progress", 0.5, "جارٍ تحميل")
+	_check(is_equal_approx(float((loading.get("_bar") as ProgressBar).value), 50.0), "Loading progress updates the bar.")
+	loading.call("hide_loading")
+	await get_tree().create_timer(0.5).timeout
+	_check(not bool(loading.call("is_showing")), "Loading screen hides after entry.")
+
 	# Entry safety: the player camera must be active on entry, and the
 	# fall rescue must recover a player pushed under the terrain (the
 	# flat blue-screen failure seen on slow devices).

@@ -39,8 +39,15 @@ func _ready() -> void:
 
 
 func _on_quality_changed(_quality: int) -> void:
-	_quality_step = float(PerformanceManager.get_setting("terrain_step"))
-	_collision_radius = float(PerformanceManager.get_setting("terrain_radius"))
+	var new_step := float(PerformanceManager.get_setting("terrain_step"))
+	var new_radius := float(PerformanceManager.get_setting("terrain_radius"))
+	if not _tiles.is_empty() and is_equal_approx(new_step, _quality_step) and is_equal_approx(new_radius, _collision_radius):
+		# Same resolution as the built tiles (GameRoot re-applies the
+		# persisted quality on entry): rebuilding would double the entry
+		# hitch on slow phones for zero visual gain.
+		return
+	_quality_step = new_step
+	_collision_radius = new_radius
 	# Rebuild tiles at the new mesh resolution.
 	for key in _tiles.keys():
 		var entry: Dictionary = _tiles[key]

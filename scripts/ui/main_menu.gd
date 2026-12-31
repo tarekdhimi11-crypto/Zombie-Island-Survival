@@ -8,6 +8,7 @@ const GAME_SCENE := "res://scenes/game/game_root.tscn"
 ## packed into exports and ready instantly; a string path alone is not
 ## guaranteed to be included by every export preset.
 const GAME_SCENE_RES: PackedScene = preload("res://scenes/game/game_root.tscn")
+const LoadingScreenScript := preload("res://scripts/ui/loading_screen.gd")
 const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const SettingsPanelScript := preload("res://scripts/ui/settings_panel.gd")
 
@@ -173,7 +174,7 @@ func _on_new_game_pressed() -> void:
 	GameState.reset_new_game()
 	SaveSystem.delete_save(SaveSystem.AUTOSAVE_SLOT)
 	if allow_scene_change:
-		_try_change_to_game()
+		await _try_change_to_game()
 	else:
 		busy = false
 
@@ -196,7 +197,7 @@ func _on_continue_pressed() -> void:
 		_hint.text = "تعذّر تحميل الحفظ. جرّبslot آخر من قائمة الإيقاف."
 		return
 	if allow_scene_change:
-		_try_change_to_game()
+		await _try_change_to_game()
 	else:
 		busy = false
 
@@ -207,11 +208,57 @@ func _fade_out() -> void:
 	await tween.finished
 
 
+func _ensure_loading_screen() -> CanvasLayer:
+	var existing := get_tree().get_first_node_in_group("loading_screen") as CanvasLayer
+	if existing != null:
+		return existing
+	var screen := LoadingScreenScript.new() as CanvasLayer
+	screen.name = "LoadingScreen"
+	get_tree().root.add_child(screen)
+	return screen
+
+
+## Loads the game scene on a worker thread behind the persistent loading
+## overlay, then swaps scenes. The overlay lives under the root (not under
+## this menu), so it stays on screen through the swap and the island build;
+## GameRoot hides it once the player is inside.
 func _try_change_to_game() -> void:
-	var err := get_tree().change_scene_to_packed(GAME_SCENE_RES)
+	var loading := _ensure_loading_screen()
+	loading.call("show_loading", "جارٍ تحميل ملفات اللعبة")
+	var packed: PackedScene = null
+	var request_err := ResourceLoader.load_threaded_request(GAME_SCENE)
+	if request_err == OK:
+		while true:
+			var status: int = ResourceLoader.load_threaded_get_status(GAME_SCENE)
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				packed = ResourceLoader.load_threaded_get(GAME_SCENE) as PackedScene
+				break
+			if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				break
+			var progress: Array = []
+			ResourceLoader.load_threaded_get_status(GAME_SCENE, progress)
+			var fraction: float = float(progress[0]) if progress.size() > 0 else 0.0
+			loading.call("set_progress", 0.05 + 0.85 * fraction, "جارٍ تحميل ملفات اللعبة")
+			await get_tree().process_frame
+	if packed == null:
+		packed = GAME_SCENE_RES
+	if packed == null:
+		_entry_failed(loading)
+		return
+	loading.call("set_progress", 0.95, "بناء الجزيرة")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var err := get_tree().change_scene_to_packed(packed)
 	if err != OK:
-		busy = false
-		_refresh_continue()
-		_hint.text = "تعذّر فتح مشهد اللعبة. أعد استخراج النسخة الحديثة من الملف المضغوط وحاول مجدداً."
-		var tween := create_tween()
-		tween.tween_property(_fade, "color:a", 0.0, 0.3)
+		_entry_failed(loading)
+	# On success the menu is freed by the scene swap; the loading overlay
+	# stays under the root until GameRoot hides it. Return immediately.
+
+
+func _entry_failed(loading: CanvasLayer) -> void:
+	loading.call("hide_loading")
+	busy = false
+	_refresh_continue()
+	_hint.text = "تعذّر فتح مشهد اللعبة. أعد استخراج النسخة الحديثة من الملف المضغوط وحاول مجدداً."
+	var tween := create_tween()
+	tween.tween_property(_fade, "color:a", 0.0, 0.3)

@@ -674,3 +674,30 @@ Fixes:
 - `main_menu_smoke` now asserts the entry camera is active and that the
   fall rescue recovers a player teleported under the terrain. Full suite
   (8 tests) + game boot pass with 0 errors.
+
+## 15. Persistent loading screen on entry (2026-12-31)
+
+After the clean-ZIP fix the owner still saw a blue screen on Android and
+asked for a loading UI to confirm the game is actually loading. Entry now
+works as follows:
+
+- `scripts/ui/loading_screen.gd` (new): persistent CanvasLayer overlay
+  (layer 100, process ALWAYS) with title, progress bar and animated Arabic
+  status text ("جارٍ تحميل ملفات اللعبة" → "بناء الجزيرة" →
+  "الدخول إلى الجزيرة"). It is added under the SceneTree root, so it
+  survives the menu→game scene swap.
+- Main menu NEW GAME / CONTINUE: fades, then loads the game scene with
+  `ResourceLoader.load_threaded_request` while updating the bar, swaps via
+  `change_scene_to_packed`, and leaves the overlay up. GameRoot updates
+  the status around its synchronous spawn/terrain/zone builds and hides
+  the overlay (fade) at the end of `_ready`. Probe-verified headless:
+  overlay visible while the scene swaps and the player settles, hidden
+  right after entry.
+- Entry hitch reduced on slow phones: `TerrainTiles._on_quality_changed`
+  now skips the full rebuild when step/radius are unchanged (GameRoot
+  re-applying the persisted quality previously rebuilt the streamed
+  island a second time during entry).
+
+If the overlay ever freezes on a phone, the frozen status text now
+identifies the exact stage that is stuck (resource load vs island build
+vs entry), instead of an unexplained blue screen.
