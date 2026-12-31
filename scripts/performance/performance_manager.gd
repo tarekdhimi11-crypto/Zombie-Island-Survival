@@ -32,7 +32,9 @@ var _fps_frames := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_quality(1)
+	# Start on the Low preset on phones (e.g. Mali-G57 / Vivo Y19s class) so
+	# the first launch is light; desktop keeps Medium.
+	set_quality(0 if OS.has_feature("mobile") else 1)
 
 
 func set_quality(value: int) -> void:
@@ -44,6 +46,9 @@ func set_quality(value: int) -> void:
 	var sun := get_tree().get_first_node_in_group("sun_light") as DirectionalLight3D
 	if sun != null:
 		sun.directional_shadow_max_distance = float(current["shadow_distance"])
+	var viewport := get_tree().root.get_viewport()
+	if viewport != null:
+		viewport.scaling_3d_scale = float(current["resolution_scale"])
 	quality_changed.emit(quality)
 	_refresh_scalable_nodes()
 
