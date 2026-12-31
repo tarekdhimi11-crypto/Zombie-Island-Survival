@@ -40,10 +40,12 @@ static func line(
 ## Opening: friend explains the two years on the balcony.
 static func balcony_dialogue() -> Array[DialogueLine]:
 	return [
+		line("Friend", &"friend", "Thank God you're safe.",
+			"حمداً لله على سلامتك.", 3.4, "", "relieved"),
 		line("Friend", &"friend", "You're awake. I never stopped believing you would be.",
 			"لقد استيقظت. لم أتوقف يوماً عن الإيمان بأنك ستفيق.", 4.5, "friend_awakening", "relieved"),
-		line("Hero", &"hero", "How long was I out?",
-			"كم مضى عليّ وأنا فاقد للوعي؟", 2.8, "hero_how_long", "weak"),
+		line("Hero", &"hero", "What happened... how long was I out?",
+			"ماذا جرى... وكم مضى عليّ وأنا فاقد للوعي؟", 2.8, "hero_how_long", "weak"),
 		line("Friend", &"friend", "Two years. The fever took the whole island with it.",
 			"سنتان. لقد اجتاحت الحمّى الجزيرة كلها.", 4.8, "friend_two_years", "grave"),
 		line("Friend", &"friend", "I kept you alive. Now we have to leave this house.",

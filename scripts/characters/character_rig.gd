@@ -15,6 +15,7 @@ var _left_leg: Node3D
 var _right_leg: Node3D
 var _left_eye: MeshInstance3D = null
 var _right_eye: MeshInstance3D = null
+var locked_pose: StringName = &""
 
 
 func _ready() -> void:
@@ -37,7 +38,9 @@ func set_appearance(value: CharacterAppearance) -> void:
 		_build_animations()
 
 
-func play_state(state: StringName) -> void:
+func play_state(state: StringName, force: bool = false) -> void:
+	if locked_pose != &"" and not force and state != locked_pose:
+		return
 	if animation_player == null or not animation_player.has_animation(state):
 		return
 	if animation_player.current_animation != state or not animation_player.is_playing():
@@ -45,8 +48,20 @@ func play_state(state: StringName) -> void:
 
 
 func play_once(state: StringName) -> void:
+	if locked_pose != &"":
+		return
 	if animation_player != null and animation_player.has_animation(state):
 		animation_player.play(state, 0.05)
+
+
+func set_locked_pose(state: StringName) -> void:
+	locked_pose = state
+	play_state(state, true)
+
+
+func clear_locked_pose() -> void:
+	locked_pose = &""
+	play_state(&"idle", true)
 
 
 func _part(parent: Node3D, part_name: String, draw: Callable) -> MeshInstance3D:
@@ -184,6 +199,23 @@ func _build_animations() -> void:
 		"RightArm:rotation:x": [0.0, 0.5, 1.0],
 	})
 
+
+	_create_anim(&"hug", 0.95, false, {
+		"Torso:position:y": [1.04, 1.0, 1.02, 1.04],
+		"Torso:rotation:x": [0.0, 0.18, 0.12, 0.0],
+		"LeftArm:rotation:x": [0.05, -1.2, -1.05, 0.05],
+		"RightArm:rotation:x": [-0.04, -1.2, -1.05, -0.04],
+		"LeftArm:rotation:z": [0.0, 0.35, 0.3, 0.0],
+		"RightArm:rotation:z": [0.0, -0.35, -0.3, 0.0],
+	})
+	_create_anim(&"lean_rail", 2.4, true, {
+		"Torso:position:y": [1.0, 0.995, 1.0],
+		"Torso:position:z": [-0.04, -0.05, -0.04],
+		"Torso:rotation:x": [0.2, 0.23, 0.2],
+		"LeftArm:rotation:x": [-0.9, -0.94, -0.9],
+		"RightArm:rotation:x": [-0.9, -0.94, -0.9],
+		"Torso/Head:rotation:x": [-0.08, -0.05, -0.08],
+	})
 
 func _create_anim(anim_name: StringName, length: float, loop: bool, tracks: Dictionary) -> void:
 	var anim := Animation.new()

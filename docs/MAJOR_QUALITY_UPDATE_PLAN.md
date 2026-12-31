@@ -488,3 +488,33 @@ Defaults below are assumed so work is never blocked; flag any change early:
 Changed files • exact test commands and outputs • manual checklist results •
 known limitations/unverified items • next phase preview. A phase is never
 reported complete on code inspection alone.
+
+## 9. Owner opening/world update (2026-12-31) — implemented in this step
+
+Owner-directed changes applied on top of the plan above:
+
+- **Start area is now a semi-collapsed city neighbourhood**, not an isolated house:
+  13 additional multi-storey city blocks (varied roofs, porches, enterable shells,
+  rubble piles) surround the hero house on the existing street grid. The island,
+  roads, and story anchors are unchanged.
+- **Interior light:** the hero house gets a warm ceiling lamp (OmniLight, no shadow)
+  plus an emissive bulb, so the awakening room is readable on mobile.
+- **Forest actually looks like a forest on Low:** all forest/residential trees moved
+  from the quality-hidden detail batch into the always-visible base batch, with more
+  placement attempts (230) and detail now used only for underbrush. Mountain pines are
+  half in the base batch.
+- **Balcony staging animation:** crossing the balcony doorway now plays a staged beat —
+  the hero walks to the friend, they hug, then both step side-by-side to the rail and
+  lean on it facing the ruined city while the dialogue plays. The friend's first line is
+  now "Thank God you're safe." (Arabic: «حمداً لله على سلامتك»), the hero asks what
+  happened, and the friend narrates. Poses are released cleanly when the dialogue ends.
+- **Animated opening film (v2):** `audio/opening_two_years.ogv` regenerated as a moving
+  cinematic sequence (960x540 Theora, 20.5 s, ~1.8 MB): flickering hospital cross and a
+  passing ambulance in the rain, a forward push through an empty ruined street with
+  wrecked cars and sparking streetlight, the friend keeping watch/breathing beside the
+  hero's bed under a flickering lamp, and the bridge cracking apart with camera shake
+  and falling debris — with wind/drone ambience under the friend's narration. The
+  comic-panel fallback remains if the video file is missing.
+- **Porch/upper-floor collisions** added while staging the balcony (deck, rail, step,
+  upper walls and floor slab). The full Phase-1 terrain-collision proof test is still
+  pending and is not claimed by this step.

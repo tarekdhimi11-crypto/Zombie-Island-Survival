@@ -42,8 +42,11 @@ func _run() -> void:
 		IslandLayout.BALCONY_POS.y
 	)
 	StoryDirector.on_story_trigger(&"reach_balcony")
-	await get_tree().process_frame
-	if not _check(_ui.is_cinematic_active(), "Balcony dialogue should start."):
+	var balcony_waited := 0.0
+	while not bool(StoryDirector.get("_balcony_dialogue_started")) and balcony_waited < 8.0:
+		await get_tree().create_timer(0.1).timeout
+		balcony_waited += 0.1
+	if not _check(bool(StoryDirector.get("_balcony_dialogue_started")) and _ui.is_cinematic_active(), "Balcony hug/lean dialogue should start after staging."):
 		get_tree().quit(1)
 		return
 	_advance_all_lines()

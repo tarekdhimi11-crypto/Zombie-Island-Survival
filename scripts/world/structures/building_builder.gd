@@ -65,6 +65,11 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 		batch.add_box(Vector3(0, fy, depth * 0.5), Vector3(width, FLOOR_HEIGHT, 0.28), wall_color * 0.9)
 		for side in [-1.0, 1.0]:
 			batch.add_box(Vector3(side * width * 0.5, fy, 0), Vector3(0.28, FLOOR_HEIGHT, depth), wall_color * 0.94)
+		_add_box_collision(collision, Vector3(0, fy, front_z), Vector3(width, FLOOR_HEIGHT, 0.3))
+		_add_box_collision(collision, Vector3(0, fy, depth * 0.5), Vector3(width, FLOOR_HEIGHT, 0.3))
+		for side in [-1.0, 1.0]:
+			_add_box_collision(collision, Vector3(side * width * 0.5, fy, 0), Vector3(0.3, FLOOR_HEIGHT, depth))
+		_add_box_collision(collision, Vector3(0, 0.2 + FLOOR_HEIGHT * float(floor_index), 0), Vector3(width, 0.24, depth))
 		_add_window_row(batch, width, fy + 0.3, front_z - 0.16, 3)
 		_add_window_row(batch, width, fy + 0.3, depth * 0.5 + 0.16, 3)
 	# Ground floor windows.
@@ -83,9 +88,12 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 		var porch_depth := float(cfg.get("porch_depth", 2.6))
 		var pz := front_z - porch_depth * 0.5
 		batch.add_box(Vector3(0, 0.32, pz), Vector3(width * 0.85, 0.26, porch_depth), Palette.WOOD_WEATHERED)
+		_add_box_collision(collision, Vector3(0, 0.32, pz), Vector3(width * 0.85, 0.26, porch_depth))
 		batch.add_box(Vector3(0, 0.45, front_z - porch_depth), Vector3(width * 0.85, 0.08, 0.12), Palette.WOOD_DARK)
+		_add_box_collision(collision, Vector3(0, 0.45, front_z - porch_depth), Vector3(width * 0.85, 0.3, 0.14))
 		for side in [-1.0, 1.0]:
 			batch.add_box(Vector3(side * width * 0.42, 0.85, pz), Vector3(0.1, 0.9, porch_depth), Palette.WOOD_DARK)
+			_add_box_collision(collision, Vector3(side * width * 0.42, 0.85, pz), Vector3(0.12, 0.9, porch_depth))
 		var posts := 4
 		for i in range(posts):
 			var px := lerpf(-width * 0.4, width * 0.4, float(i) / float(posts - 1))
@@ -93,6 +101,7 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 		batch.add_box(Vector3(0, 2.75, front_z - porch_depth), Vector3(width * 0.85, 0.14, 0.9), roof_color)
 		# Step for walking onto the porch.
 		batch.add_box(Vector3(0, 0.08, front_z - porch_depth - 0.55), Vector3(2.2, 0.16, 0.8), Palette.WOOD_MID)
+		_add_box_collision(collision, Vector3(0, 0.08, front_z - porch_depth - 0.55), Vector3(2.2, 0.16, 0.8))
 
 	# Optional painted storefront sign.
 	var sign := String(cfg.get("sign", ""))
@@ -107,6 +116,33 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 		label.rotation.y = PI
 		label.pixel_size = 0.005
 		root.add_child(label)
+
+	if bool(cfg.get("interior_light", false)):
+		var lamp := OmniLight3D.new()
+		lamp.name = "InteriorLight"
+		lamp.position = Vector3(0, 2.35, 0.35)
+		lamp.light_color = Color(1.0, 0.82, 0.58)
+		lamp.light_energy = float(cfg.get("interior_light_energy", 1.15))
+		lamp.omni_range = 9.0
+		lamp.omni_attenuation = 1.15
+		lamp.shadow_enabled = false
+		root.add_child(lamp)
+		var bulb := MeshInstance3D.new()
+		bulb.name = "LampBulb"
+		var bulb_mesh := SphereMesh.new()
+		bulb_mesh.radius = 0.09
+		bulb_mesh.height = 0.18
+		bulb_mesh.radial_segments = 10
+		bulb_mesh.rings = 6
+		bulb.mesh = bulb_mesh
+		bulb.position = Vector3(0, 2.42, 0.35)
+		var bulb_mat := StandardMaterial3D.new()
+		bulb_mat.albedo_color = Color(1.0, 0.85, 0.62)
+		bulb_mat.emission_enabled = true
+		bulb_mat.emission = Color(1.0, 0.75, 0.42)
+		bulb_mat.emission_energy_multiplier = 2.2
+		bulb.material_override = bulb_mat
+		root.add_child(bulb)
 
 	root.add_child(Palette.make_batch_node(batch, "Architecture"))
 

@@ -59,6 +59,13 @@ func play_action(action_name: StringName) -> bool:
 	return true
 
 
+func end_action() -> void:
+	if _current_action == &"":
+		return
+	_current_action = &""
+	_set_locomotion(&"idle", _aiming)
+
+
 func _on_animation_finished(animation_name: StringName) -> void:
 	if animation_name != _current_action:
 		return
@@ -205,7 +212,9 @@ func _build_rifle(parent: Node3D) -> void:
 
 func _update_support_arm_pose() -> void:
 	if (
-		_support_arm == null
+		_current_action == &"hug"
+		or _current_action == &"lean_balcony"
+		or _support_arm == null
 		or _support_upper_arm == null
 		or _support_elbow == null
 		or _support_forearm == null
@@ -313,6 +322,37 @@ func _build_animations() -> void:
 		])
 	])
 
+	_add_action(library, &"hug", 0.95, [
+		_track("Rig/Torso:position", [
+			[0.0, Vector3(0, 1.06, 0)], [0.35, Vector3(0, 1.01, -0.09)], [0.7, Vector3(0, 1.03, -0.07)], [0.95, Vector3(0, 1.06, 0)]
+		]),
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3.ZERO], [0.35, Vector3(0.18, 0, 0)], [0.7, Vector3(0.13, 0, 0)], [0.95, Vector3.ZERO]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.35, Vector3(-1.15, 0, -0.35)], [0.7, Vector3(-1.05, 0, -0.3)], [0.95, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/LeftArm:rotation", [
+			[0.0, Vector3(0.035, 0, -0.02)], [0.35, Vector3(-1.15, 0, 0.35)], [0.7, Vector3(-1.05, 0, 0.3)], [0.95, Vector3(0.035, 0, -0.02)]
+		])
+	])
+	_add_action(library, &"lean_balcony", 2.4, [
+		_track("Rig/Torso:position", [
+			[0.0, Vector3(0, 1.04, -0.04)], [1.2, Vector3(0, 1.035, -0.055)], [2.4, Vector3(0, 1.04, -0.04)]
+		]),
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3(0.17, 0, 0)], [1.2, Vector3(0.2, 0, 0)], [2.4, Vector3(0.17, 0, 0)]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(-0.84, 0, -0.06)], [1.2, Vector3(-0.87, 0, -0.06)], [2.4, Vector3(-0.84, 0, -0.06)]
+		]),
+		_track("Rig/Torso/LeftArm:rotation", [
+			[0.0, Vector3(-0.84, 0, 0.06)], [1.2, Vector3(-0.87, 0, 0.06)], [2.4, Vector3(-0.84, 0, 0.06)]
+		]),
+		_track("Rig/Torso/Head:rotation", [
+			[0.0, Vector3(-0.07, 0, 0)], [1.2, Vector3(-0.04, 0, 0)], [2.4, Vector3(-0.07, 0, 0)]
+		])
+	], true)
 	animation_player.add_animation_library(&"", library)
 
 
@@ -367,10 +407,12 @@ func _add_action(
 	library: AnimationLibrary,
 	animation_name: StringName,
 	duration: float,
-	tracks: Array
+	tracks: Array,
+	loop: bool = false
 ) -> void:
 	var animation := Animation.new()
 	animation.length = duration
+	animation.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 	for track_data in tracks:
 		_add_track(animation, track_data)
 	library.add_animation(animation_name, animation)

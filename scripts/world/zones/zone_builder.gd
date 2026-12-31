@@ -72,7 +72,7 @@ static func _build_residential(
 		{
 			"name": "HeroHouse", "width": 10.0, "depth": 8.0, "floors": 2,
 			"wall_color": Palette.PLASTER_DIRTY, "roof_color": Palette.ROOF_SLATE,
-			"enterable": true, "porch": true, "porch_depth": 2.6,
+			"enterable": true, "porch": true, "porch_depth": 2.6, "interior_light": true,
 			"loot_item": "medkit", "loot_amount": 1,
 		}
 	)
@@ -85,8 +85,8 @@ static func _build_residential(
 
 	var balcony_trigger := StoryTrigger.new()
 	balcony_trigger.trigger_id = &"reach_balcony"
-	balcony_trigger.radius = 2.8
-	balcony_trigger.position = pos.call(IslandLayout.BALCONY_POS.x, IslandLayout.BALCONY_POS.y)
+	balcony_trigger.radius = 2.2
+	balcony_trigger.position = pos.call(IslandLayout.BALCONY_POS.x, IslandLayout.BALCONY_POS.y - 0.5)
 	root.add_child(balcony_trigger)
 
 	var neighbours := [
@@ -99,7 +99,7 @@ static func _build_residential(
 		BuildingBuilder.build(
 			root, pos.call(float(n[0]), float(n[1])),
 			{
-				"name": "House%02d" % i, "width": rng.randf_range(7.0, 10.0),
+				"name": "House%02d" % i, "rotation": float(n[2]), "width": rng.randf_range(7.0, 10.0),
 				"depth": rng.randf_range(6.5, 9.0), "floors": 1 if i % 3 != 0 else 2,
 				"wall_color": Palette.PLASTER.lerp(Palette.BRICK, rng.randf()),
 				"enterable": i == 1 or i == 3, "porch": i % 2 == 0,
@@ -108,6 +108,33 @@ static func _build_residential(
 				"loot_ammo_amount": 8 if i == 3 else 0,
 			}
 		)
+	# Dense semi-collapsed city blocks: the hero wakes inside a ruined
+	# neighbourhood, not an isolated house.
+	var city_blocks := [
+		[-1285.0, 470.0, 0.05, 2, false], [-1215.0, 505.0, PI, 2, true],
+		[-1075.0, 500.0, -0.06, 3, false], [-1010.0, 470.0, 0.08, 2, true],
+		[-935.0, 515.0, PI, 3, false], [-1280.0, 650.0, 0.1, 3, true],
+		[-1135.0, 642.0, PI, 2, false], [-1015.0, 655.0, -0.05, 3, true],
+		[-935.0, 738.0, 0.07, 2, false], [-1285.0, 762.0, PI, 2, true],
+		[-1215.0, 788.0, 0.04, 1, false], [-1080.0, 788.0, -0.05, 2, true],
+		[-1000.0, 782.0, PI, 3, false],
+	]
+	for j in range(city_blocks.size()):
+		var c: Array = city_blocks[j]
+		BuildingBuilder.build(
+			root, pos.call(float(c[0]), float(c[1])),
+			{
+				"name": "CityHouse%02d" % j, "rotation": float(c[2]),
+				"width": rng.randf_range(8.0, 11.0), "depth": rng.randf_range(7.0, 9.5),
+				"floors": int(c[3]),
+				"wall_color": Palette.PLASTER_DIRTY.lerp(Palette.BRICK, rng.randf_range(0.0, 0.65)),
+				"roof_color": Palette.ROOF_SLATE if j % 2 == 0 else Palette.ROOF_RUST,
+				"enterable": bool(c[4]), "porch": j % 3 == 0,
+				"loot_item": "food" if j % 4 == 0 else "scrap", "loot_amount": 2,
+			}
+		)
+	for rubble_pos in [Vector2(-1150.0, 600.0), Vector2(-1020.0, 600.0), Vector2(-1240.0, 690.0), Vector2(-1090.0, 762.0)]:
+		PropFactory.add_debris(batch, pos.call(rubble_pos.x, rubble_pos.y), rng.randf())
 	_add_pickup(root, pos.call(-990.0, 630.0), &"scrap", 2)
 	_add_pickup(root, pos.call(-1090.0, 660.0), &"ammo_pistol", 10)
 
@@ -121,9 +148,15 @@ static func _build_residential(
 		var wz := rng.randf_range(460.0, 780.0)
 		if IslandLayout.nearest_road(Vector2(wx, wz))["distance"] < 5.0:
 			continue
-		PropFactory.add_pine(detail, pos.call(wx, wz), rng.randf_range(8.0, 14.0), rng.randf())
+		PropFactory.add_pine(batch, pos.call(wx, wz), rng.randf_range(8.0, 14.0), rng.randf())
 		PropFactory.add_debris(detail, pos.call(wx + 2.0, wz + 1.0), rng.randf())
 
+	for i in range(10):
+		var wx := rng.randf_range(-1280.0, -920.0)
+		var wz := rng.randf_range(460.0, 780.0)
+		if IslandLayout.nearest_road(Vector2(wx, wz))["distance"] < 6.0:
+			continue
+		PropFactory.add_broadleaf(batch, pos.call(wx, wz), rng.randf_range(8.0, 13.0), rng.randf())
 
 ## Dense forest: natural non-grid tree clusters, rocks and a winding trail.
 static func _build_forest(
@@ -134,7 +167,7 @@ static func _build_forest(
 	rng: RandomNumberGenerator,
 	rect: Rect2
 ) -> void:
-	var trees := 145
+	var trees := 230
 	for i in range(trees):
 		var wx := rng.randf_range(rect.position.x + 8.0, rect.end.x - 8.0)
 		var wz := rng.randf_range(rect.position.y + 8.0, rect.end.y - 8.0)
@@ -142,11 +175,15 @@ static func _build_forest(
 		if float(road["distance"]) < float(road["width"]) * 0.5 + 3.5:
 			continue
 		var h := rng.randf_range(8.0, 18.0)
-		var target: MeshBatch = batch if i % 3 == 0 else detail
+		var target: MeshBatch = batch
 		if rng.randf() > 0.55:
 			PropFactory.add_pine(target, pos.call(wx, wz), h, rng.randf())
 		else:
 			PropFactory.add_broadleaf(target, pos.call(wx, wz), h, rng.randf())
+	for i in range(40):
+		var wx := rng.randf_range(rect.position.x + 10.0, rect.end.x - 10.0)
+		var wz := rng.randf_range(rect.position.y + 10.0, rect.end.y - 10.0)
+		PropFactory.add_debris(detail, pos.call(wx, wz), rng.randf())
 	for i in range(36):
 		var wx := rng.randf_range(rect.position.x + 10.0, rect.end.x - 10.0)
 		var wz := rng.randf_range(rect.position.y + 10.0, rect.end.y - 10.0)
@@ -369,7 +406,7 @@ static func _build_mountain(
 		var wz := rng.randf_range(rect.position.y + 10.0, rect.end.y - 10.0)
 		if IslandLayout.nearest_road(Vector2(wx, wz))["distance"] < 6.0:
 			continue
-		PropFactory.add_pine(detail, pos.call(wx, wz), rng.randf_range(8.0, 13.0), rng.randf())
+		PropFactory.add_pine(batch if i % 2 == 0 else detail, pos.call(wx, wz), rng.randf_range(8.0, 13.0), rng.randf())
 	PropFactory.add_abandoned_car(batch, pos.call(640.0, -640.0), 0.9, 0.9)
 	_add_pickup(root, pos.call(640.0, -634.0), &"medkit", 1)
 

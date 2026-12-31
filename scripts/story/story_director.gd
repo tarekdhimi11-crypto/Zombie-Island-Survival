@@ -20,6 +20,8 @@ var _ending_shown: bool = false
 var _dialogue_context: StringName = &""
 var _video_layer: CanvasLayer = null
 var _video_finished: bool = false
+var _balcony_sequence_started: bool = false
+var _balcony_dialogue_started: bool = false
 
 
 func _ready() -> void:
@@ -59,6 +61,7 @@ func _spawn_cast() -> void:
 		return
 	_friend = _make_npc(world, "FriendNPC", CharacterAppearance.for_friend(),
 		Vector3(IslandLayout.BALCONY_POS.x, IslandTerrain.height_at(IslandLayout.BALCONY_POS.x, IslandLayout.BALCONY_POS.y) + 0.5, IslandLayout.BALCONY_POS.y))
+	_friend.global_position.y = IslandTerrain.height_at(IslandLayout.HERO_HOUSE.x, IslandLayout.HERO_HOUSE.y) + 0.45
 	_child = _make_npc(world, "ChildNPC", CharacterAppearance.for_child(),
 		Vector3(IslandLayout.MOTHER_CHILD_HOUSE.x + 4.0, 0.0, IslandLayout.MOTHER_CHILD_HOUSE.y - 3.0))
 	_mother = _make_npc(world, "MotherNPC", CharacterAppearance.for_mother(),
@@ -163,11 +166,116 @@ func on_story_trigger(trigger_id: StringName) -> void:
 
 
 func _play_balcony_beat() -> void:
-	if _friend != null:
+	if _balcony_sequence_started:
+		return
+	_balcony_sequence_started = true
+	_run_balcony_sequence()
+
+
+func _run_balcony_sequence() -> void:
+	if _player == null or _ui == null:
+		_start_balcony_dialogue()
+		return
+	if GameState.get_flag(&"cinematic_two_years_seen"):
+		return
+	GameState.is_cinematic = true
+	var visual := _hero_visual()
+	var deck_y := _balcony_deck_y()
+	if _friend != null and is_instance_valid(_friend):
 		_friend.is_talking = true
+		_friend.global_position.y = deck_y
 		_friend.look_at_player()
+	if visual != null:
+		visual.set_movement_state(&"walk", false)
+	var start_pos := _player.global_position
+	var hug_pos := start_pos
+	if _friend != null and is_instance_valid(_friend):
+		hug_pos = Vector3(_friend.global_position.x, deck_y, _friend.global_position.z + 0.82)
+	var face_yaw := _player.rotation.y
+	if _friend != null and is_instance_valid(_friend):
+		var to_friend := _friend.global_position - start_pos
+		to_friend.y = 0.0
+		if to_friend.length() > 0.05:
+			face_yaw = atan2(-to_friend.x, -to_friend.z)
+	var approach_duration := clampf(start_pos.distance_to(hug_pos) / 2.4, 0.7, 1.8)
+	var approach := create_tween()
+	approach.set_parallel(true)
+	approach.tween_property(_player, "global_position", hug_pos, approach_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	approach.tween_property(_player, "rotation:y", face_yaw, approach_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await approach.finished
+	if not _balcony_still_valid():
+		_abort_balcony_sequence()
+		return
+	if visual != null:
+		visual.play_action(&"hug")
+	if _friend != null and _friend.rig != null:
+		_friend.rig.play_once(&"hug")
+	await get_tree().create_timer(1.05).timeout
+	if not _balcony_still_valid():
+		_abort_balcony_sequence()
+		return
+	var rail_pos := hug_pos
+	if _friend != null and is_instance_valid(_friend):
+		rail_pos = Vector3(_friend.global_position.x - 1.05, deck_y, _friend.global_position.z + 0.14)
+	var to_rail := create_tween()
+	to_rail.set_parallel(true)
+	to_rail.tween_property(_player, "global_position", rail_pos, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	to_rail.tween_property(_player, "rotation:y", 0.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if _friend != null and is_instance_valid(_friend):
+		to_rail.tween_property(_friend, "rotation:y", 0.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await to_rail.finished
+	if not _balcony_still_valid():
+		_abort_balcony_sequence()
+		return
+	if visual != null:
+		visual.end_action()
+		visual.play_action(&"lean_balcony")
+	if _friend != null and _friend.rig != null:
+		_friend.rig.set_locked_pose(&"lean_rail")
+	await get_tree().create_timer(0.55).timeout
+	if not _balcony_still_valid():
+		_abort_balcony_sequence()
+		return
+	_start_balcony_dialogue()
+
+
+func _start_balcony_dialogue() -> void:
+	_balcony_dialogue_started = true
+	if _friend != null and is_instance_valid(_friend):
+		_friend.is_talking = true
 	_dialogue_context = &"balcony"
 	_ui.start_dialogue(StoryScript.balcony_dialogue())
+
+
+func _end_balcony_poses() -> void:
+	if _friend != null and is_instance_valid(_friend):
+		_friend.is_talking = false
+		if _friend.rig != null:
+			_friend.rig.clear_locked_pose()
+	var visual := _hero_visual()
+	if visual != null:
+		visual.end_action()
+		visual.set_movement_state(&"idle", false)
+
+
+func _abort_balcony_sequence() -> void:
+	_end_balcony_poses()
+	GameState.is_cinematic = false
+
+
+func _balcony_still_valid() -> bool:
+	return _player != null and is_instance_valid(_player) and _ui != null and not GameState.get_flag(&"cinematic_two_years_seen") and GameState.current_chapter == &"ch01_awakening"
+
+
+func _hero_visual() -> PlayerCharacterPrototype:
+	if _player == null or not is_instance_valid(_player):
+		return null
+	return _player.get_node_or_null("VisualRoot") as PlayerCharacterPrototype
+
+
+func _balcony_deck_y() -> float:
+	return IslandTerrain.height_at(IslandLayout.HERO_HOUSE.x, IslandLayout.HERO_HOUSE.y) + 0.45
+
 
 
 func _on_dialogue_finished() -> void:
@@ -175,6 +283,7 @@ func _on_dialogue_finished() -> void:
 		_friend.is_talking = false
 	match _dialogue_context:
 		&"balcony":
+			_end_balcony_poses()
 			_play_two_years_cinematic()
 		&"rescue":
 			_finish_rescue()
