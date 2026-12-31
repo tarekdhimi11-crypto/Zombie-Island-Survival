@@ -12,10 +12,11 @@ var health: float = 60.0
 var is_dead: bool = false
 var is_staggered: bool = false
 
-@onready var rig: CharacterRig = get_node_or_null("RigRoot") as CharacterRig
+var rig: CharacterRig
 
 
 func _ready() -> void:
+	rig = get_node_or_null("RigRoot") as CharacterRig
 	health = max_health
 	if rig != null:
 		rig.appearance = appearance

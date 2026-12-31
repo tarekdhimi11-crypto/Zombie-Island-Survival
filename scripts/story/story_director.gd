@@ -201,11 +201,10 @@ func _on_dialogue_finished() -> void:
 ## runs so the story is complete offline without external assets.
 func _play_two_years_cinematic() -> void:
 	var video_path := ""
-	# Godot 4.4.x ships the built-in Theora decoder (.ogv) on every platform.
-	# Newer 4.5+ builds can also use H.264 .mp4 hardware decoding; gating it by
-	# version avoids "No loader found for resource" errors on 4.4.x.
+	# Ogg Theora (.ogv) is built into Godot 4.4-4.8 on every platform. Only try
+	# H.264 .mp4 on builds that actually ship an FFmpeg video decoder.
 	var candidates := ["res://audio/opening_two_years.ogv"]
-	if int(Engine.get_version_info().get("minor", 4)) >= 5:
+	if ClassDB.class_exists("VideoStreamFFmpeg"):
 		candidates.push_front("res://audio/opening_two_years.mp4")
 	for candidate in candidates:
 		if ResourceLoader.exists(candidate):

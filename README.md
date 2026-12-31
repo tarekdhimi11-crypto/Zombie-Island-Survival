@@ -11,7 +11,7 @@
 
 - **تحميل المشروع جاهزاً:** [`Zombie-Island-Survival-Godot.zip`](Zombie-Island-Survival-Godot.zip)
   (يحتوي المشروع الكامل مع الصوت وفيديو السنتين؛ فكّ الضغط ثم افتح `project.godot`).
-- Godot 4.x (المُختبر بهدف 4.4، عارض GL Compatibility المناسب لأندرويد).
+- Godot 4.4 – 4.8 (مُختبر محلياً على 4.4.1؛ توافق 4.8 مدعوم عبر إعدادات التحذيرات ومُفكّك Theora المدمج، عارض GL Compatibility المناسب لأندرويد).
 - **الاستيراد:** افتح `project.godot`، ثم **F5** لتشغيل `scenes/game/game_root.tscn`، أو نفّذ `./run_game.sh` (ينشئ ذاكرة الأصناف تلقائياً ثم يفتح اللعبة).
 - النموذج الأولي السابق ما زال متاحاً عبر `scenes/main.tscn` (F6 عند فتحه) ولم يُحذف.
 
@@ -71,7 +71,7 @@ godot --headless --path . --script res://tests/touch_controls_smoke.gd
 | المشكلة | السبب | الحل |
 | --- | --- | --- |
 | `Identifier "IslandLayout" / "StoryScript" not declared` | لم يُنشأ `.godot/global_script_class_cache.cfg` بعد (مثلاً عند تشغيل `--script` مباشرة) | افتح المشروع في محرر Godot مرة واحدة، أو نفّذ `godot --headless --path . --editor --quit`، أو استخدم `./run_game.sh` |
-| `No loader found for resource: ...mp4` | Godot 4.4 لا يدعم MP4؛ اللعبة تستخدم `.ogv` (Theora) | مُصلّح: يُحمّل `.ogv` أولاً على 4.4، و`.mp4` اختياري على 4.5+ فقط |
+| `No loader found for resource: ...mp4` | Godot 4.4–4.8 لا تشمل مُفكّك MP4؛ اللعبة تستخدم `.ogv` (Theora) | مُصلّح: يُحمّل `.ogv`، ولا يُجرّب `.mp4` إلا إن وُجد `VideoStreamFFmpeg` |
 | لا يظهر زر ▶ أو لا يبدأ المشروع | إصدار Godot أقدم من 4.4 | استخدم **Godot 4.4.1 أو أحدث** (محرر أندرويد من GitHub أو Google Play) |
 | شاشة سوداء أو بطيئة على الهاتف | جودة الرسوم عالية للجهاز | من قائمة الإيقاف ⏸ اختر جودة **Low** وفعّل عدّاد FPS؛ العارض `GL Compatibility` |
 | لا يبدأ الفيديو بعد حوار الشرفة | ملف `.ogv` غير مستورد أو محذوف | تعمل تلقائياً لوحات الكوميك البديلة دون توقف القصة |
