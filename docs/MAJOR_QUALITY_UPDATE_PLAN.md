@@ -617,3 +617,20 @@ cinematic staging for the SUV rescue and boat finale beyond what exists.
 Remaining by design: the hero voice replacement is generated with a fresh
 young-adult performance and swapped in after owner audition (same five
 `hero_*` WAV slots, no script changes).
+
+## 13. Hero voice replaced (2026-12-31) — list complete
+
+A new original young-adult male performance (owner-selected from audition
+pairs; not cloned from any actor) now voices all hero lines:
+`hero_how_long`, `hero_bridge`, `hero_thanks`, `hero_stay` (newly recorded),
+`hero_promise`, `hero_boat` — 24 kHz mono WAVs in `audio/voice/`, loaded by
+the existing filename convention with Arabic subtitles unchanged. Import
+and the full story-flow test pass with the new files.
+
+With section 12, every item from the major update request is implemented:
+chapter-shaped terrain, visual/detail upgrades, main menu, three-page
+settings, touch HUD redesign + customization, dedicated animations,
+animated story cinematics (awakening, balcony, bridge, rescue, and the
+boat finale), sky/weather, pickup/weapon animation hooks, terrain
+collision fix with proof test, and the new hero voice. Nothing remains in
+progress; future work would be new content, not pending fixes.
