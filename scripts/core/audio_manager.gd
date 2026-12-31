@@ -156,29 +156,56 @@ func _write_sample(stream: AudioStreamWAV, index: int, value: float) -> void:
 
 func _make_wind(seconds: float, loop: bool) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
+	# Generate a short tail past the loop point and crossfade it into the
+	# head, so the wrap is continuous. Without this the low-pass state
+	# reset at every loop boundary as an audible click/zap (every 2 s on
+	# mobile, where the ambience loop is 2 s long).
+	var fade_frames: int = int(0.3 * SAMPLE_RATE) if loop else 0
+	var total := frames + fade_frames
 	var stream := _new_wav(frames, loop)
+	var values := PackedFloat32Array()
+	values.resize(total)
 	var low := 0.0
-	for i in range(frames):
+	for i in range(total):
 		var t := float(i) / SAMPLE_RATE
 		var white := _rng.randf_range(-1.0, 1.0)
 		low = lerpf(low, white, 0.02)
 		var gust := 0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.23 + 1.1)
-		_write_sample(stream, i, low * 1.6 * gust)
+		values[i] = low * 1.6 * gust
+	if loop:
+		for i in range(fade_frames):
+			var w := float(i) / float(maxi(fade_frames, 1))
+			values[i] = lerpf(values[frames + i], values[i], w)
+	for i in range(frames):
+		_write_sample(stream, i, values[i])
 	return stream
 
 
 func _make_drone(seconds: float, loop: bool) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
 	var stream := _new_wav(frames, loop)
+	# Loop-seamless: quantize every oscillator (and the FM wobble) to an
+	# integer number of cycles per loop. Non-integer cycles made the phase
+	# jump at the wrap point and click every loop (4 s on mobile).
+	var f1 := _loop_freq(55.0, seconds, loop)
+	var f2 := _loop_freq(82.4, seconds, loop)
+	var f3 := _loop_freq(110.0, seconds, loop)
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
-		var value := sin(t * TAU * 55.0) * 0.32 + sin(t * TAU * 82.4) * 0.16
-		value += sin(t * TAU * 110.0 + sin(t * 0.4)) * 0.09
+		var value := sin(t * TAU * f1) * 0.32 + sin(t * TAU * f2) * 0.16
+		var wobble: float = sin(TAU * 2.0 * t / seconds) if loop else sin(t * 0.4)
+		value += sin(t * TAU * f3 + wobble) * 0.09
 		var fade := 1.0
 		if not loop:
 			fade = minf(1.0, t * 4.0) * minf(1.0, (seconds - t) * 4.0)
 		_write_sample(stream, i, value * fade)
 	return stream
+
+
+func _loop_freq(freq: float, seconds: float, loop: bool) -> float:
+	if not loop:
+		return freq
+	return maxf(1.0, roundf(freq * seconds)) / seconds
 
 
 func _make_noise_burst(seconds: float, decay: float, cutoff: float, gain: float) -> AudioStreamWAV:

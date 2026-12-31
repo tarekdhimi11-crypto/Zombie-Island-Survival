@@ -120,6 +120,40 @@ func _run() -> void:
 		"pier: feet rest on deck height (y=%.2f deck=%.2f)" % [_player.global_position.y, pier_deck_y]
 	)
 
+	# Visual grounding: terrain must never be culled from the player's
+	# viewpoint (the "transparent ground showing colors underneath" bug).
+	# Visual winding must match the proven collision winding, and the
+	# terrain material renders both sides as a guarantee.
+	var streamer := get_tree().get_first_node_in_group("terrain_streamer")
+	_check(streamer != null, "terrain streamer exists for visual checks")
+	if streamer != null:
+		var tiles: Dictionary = streamer.get("_tiles")
+		var checked := false
+		for key in tiles.keys():
+			var entry: Dictionary = tiles[key]
+			var visual := entry.get("visual") as MeshInstance3D
+			var collision_mesh := entry.get("collision_mesh") as ArrayMesh
+			if visual == null or collision_mesh == null:
+				continue
+			var mat := visual.material_override as BaseMaterial3D
+			_check(mat != null and mat.cull_mode == BaseMaterial3D.CULL_DISABLED, "terrain material renders both sides (never invisible from above)")
+			var visual_tool := MeshDataTool.new()
+			var collision_tool := MeshDataTool.new()
+			if visual_tool.create_from_surface(visual.mesh, 0) == OK and collision_tool.create_from_surface(collision_mesh, 0) == OK:
+				if visual_tool.get_face_count() > 0 and collision_tool.get_face_count() > 0:
+					var vv0 := visual_tool.get_vertex(visual_tool.get_face_vertex(0, 0))
+					var vv1 := visual_tool.get_vertex(visual_tool.get_face_vertex(0, 1))
+					var vv2 := visual_tool.get_vertex(visual_tool.get_face_vertex(0, 2))
+					var cv0 := collision_tool.get_vertex(collision_tool.get_face_vertex(0, 0))
+					var cv1 := collision_tool.get_vertex(collision_tool.get_face_vertex(0, 1))
+					var cv2 := collision_tool.get_vertex(collision_tool.get_face_vertex(0, 2))
+					var visual_cross := (vv1 - vv0).cross(vv2 - vv0)
+					var collision_cross := (cv1 - cv0).cross(cv2 - cv0)
+					_check(visual_cross.y != 0.0 and signf(visual_cross.y) == signf(collision_cross.y), "terrain visual winding matches collision winding (front-facing from player view)")
+					checked = true
+			break
+		_check(checked, "a streamed terrain tile with collision mesh was checked")
+
 	if _failed:
 		printerr("Terrain walk smoke test FAILED.")
 		get_tree().quit(1)

@@ -193,6 +193,16 @@ func _run() -> void:
 	await get_tree().create_timer(1.2).timeout
 	_check(player.global_position.y > IslandTerrain.height_at(player.global_position.x, player.global_position.z) - 6.0, "Fall rescue recovers a player under the terrain.")
 
+	# Adaptive frame rate: target follows the device refresh rate (never a
+	# fixed cap), Engine cap matches it, and the adaptive 3D scale stays in
+	# bounds so weak phones trade resolution instead of stuttering.
+	var perf := get_node_or_null("/root/PerformanceManager")
+	_check(perf != null and int(perf.call("get_target_fps")) > 0, "Frame-rate target follows the device display.")
+	if perf != null:
+		_check(Engine.max_fps == int(perf.call("get_target_fps")), "Engine fps cap matches the device target.")
+		var adaptive := float(perf.call("get_adaptive_scale"))
+		_check(adaptive > 0.0 and adaptive <= 1.0, "Adaptive resolution scale stays in bounds.")
+
 	if _failed:
 		printerr("Main menu/settings/sky smoke test FAILED.")
 		get_tree().quit(1)

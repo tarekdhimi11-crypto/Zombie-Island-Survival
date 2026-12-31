@@ -114,6 +114,27 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 
+	# Audio loops must wrap seamlessly: a discontinuity at the loop point
+	# clicks/zaps every cycle (every 2 s for ambience on mobile).
+	var audio_manager := get_node_or_null("/root/AudioManager")
+	if not _check(audio_manager != null, "AudioManager autoload exists."):
+		get_tree().quit(1)
+		return
+	for sound_id in [&"wind_ambience", &"cinematic_drone"]:
+		var stream := audio_manager.call("_get_stream", sound_id) as AudioStreamWAV
+		if not _check(stream != null and stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s loops." % sound_id):
+			get_tree().quit(1)
+			return
+		var frames := stream.data.size() / 2
+		var first_sample := stream.data.decode_s16(0)
+		var last_sample := stream.data.decode_s16((frames - 1) * 2)
+		if not _check(
+			absi(last_sample - first_sample) < 4000,
+			"%s wraps seamlessly (loop jump %d)." % [sound_id, absi(last_sample - first_sample)]
+		):
+			get_tree().quit(1)
+			return
+
 	print("World systems smoke tests passed.")
 	get_tree().quit()
 

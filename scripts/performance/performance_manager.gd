@@ -28,6 +28,16 @@ var current: Dictionary = PRESETS[1]
 var _fps_label: Label = null
 var _fps_accum := 0.0
 var _fps_frames := 0
+## Frame-rate target follows the device display refresh (60/90/120 Hz…)
+## rather than a fixed cap, and adaptive resolution holds that rate on
+## weaker GPUs by trading 3D resolution instead of stuttering.
+var target_fps: int = 60
+var _base_scale: float = 1.0
+var _adaptive_scale: float = 1.0
+var _window_time: float = 0.0
+var _window_frames: int = 0
+var _good_windows: int = 0
+const MIN_ADAPTIVE_SCALE := 0.5
 
 
 func _ready() -> void:
@@ -35,6 +45,9 @@ func _ready() -> void:
 	# Honour the persisted quality (SettingsManager loads before us and picks
 	# a phone-safe default on first launch).
 	var settings := get_node_or_null("/root/SettingsManager")
+	var refresh := DisplayServer.screen_get_refresh_rate()
+	target_fps = clampi(int(round(refresh)), 24, 120) if refresh > 0.0 else 60
+	Engine.max_fps = target_fps
 	set_quality(int(settings.quality) if settings != null else 1)
 
 
@@ -57,6 +70,11 @@ func set_quality(value: int) -> void:
 		var scale := float(current["resolution_scale"])
 		if sm != null and float(sm.resolution_scale) > 0.05:
 			scale = float(sm.resolution_scale)
+		_base_scale = scale
+		_adaptive_scale = scale
+		_good_windows = 0
+		_window_time = 0.0
+		_window_frames = 0
 		viewport.scaling_3d_scale = scale
 		var msaa_levels := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X]
 		viewport.msaa_3d = msaa_levels[clampi(int(sm.msaa_level) if sm != null else 0, 0, 3)]
@@ -87,14 +105,56 @@ func enable_fps_counter(enabled: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_window_time += delta
+	_window_frames += 1
+	if _window_time >= 1.5:
+		var avg_fps := float(_window_frames) / maxf(_window_time, 0.001)
+		_adapt_scale(avg_fps)
+		_window_time = 0.0
+		_window_frames = 0
 	if _fps_label == null:
 		return
 	_fps_accum += delta
 	_fps_frames += 1
 	if _fps_accum >= 0.5:
-		_fps_label.text = "FPS %d | %s" % [int(round(float(_fps_frames) / _fps_accum)), String(current["name"])]
+		_fps_label.text = "FPS %d | %s | %dHz" % [int(round(float(_fps_frames) / _fps_accum)), String(current["name"]), target_fps]
 		_fps_accum = 0.0
 		_fps_frames = 0
+
+
+## Holds the device frame-rate target: if the measured rate sags below
+## 85% of target, step the 3D resolution down (floor 50%); when the rate
+## is comfortably at target for two windows, step back up toward the
+## preset/manual scale. Never exceeds the configured base scale.
+func _adapt_scale(avg_fps: float) -> void:
+	if target_fps <= 0 or _base_scale <= 0.0:
+		return
+	var viewport := get_tree().root.get_viewport()
+	if viewport == null:
+		return
+	var min_scale := minf(MIN_ADAPTIVE_SCALE, _base_scale)
+	if avg_fps < float(target_fps) * 0.85:
+		_good_windows = 0
+		if _adaptive_scale > min_scale:
+			_adaptive_scale = maxf(min_scale, _adaptive_scale - 0.08)
+			viewport.scaling_3d_scale = _adaptive_scale
+	elif avg_fps > float(target_fps) * 0.98:
+		if _adaptive_scale < _base_scale:
+			_good_windows += 1
+			if _good_windows >= 2:
+				_good_windows = 0
+				_adaptive_scale = minf(_base_scale, _adaptive_scale + 0.05)
+				viewport.scaling_3d_scale = _adaptive_scale
+	else:
+		_good_windows = 0
+
+
+func get_target_fps() -> int:
+	return target_fps
+
+
+func get_adaptive_scale() -> float:
+	return _adaptive_scale
 
 
 func _refresh_scalable_nodes() -> void:

@@ -28,6 +28,7 @@ const PENDANT_GOLD := Color(0.78, 0.62, 0.28)
 const MEDICAL_WHITE := Color(0.52, 0.53, 0.50)
 const MEDICAL_TEAL := Color(0.18, 0.33, 0.33)
 
+static var _terrain_material: StandardMaterial3D = null
 static var _vertex_material: StandardMaterial3D = null
 static var _outline_material: StandardMaterial3D = null
 
@@ -42,6 +43,22 @@ static func vertex_material() -> StandardMaterial3D:
 		_vertex_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		_vertex_material.cull_mode = BaseMaterial3D.CULL_BACK
 	return _vertex_material
+
+
+## Terrain-only material: identical look, but renders both faces. The
+## heightfield must never be invisible from the player's viewpoint (a
+## winding/culling mismatch made the ground transparent from above,
+## showing the colored sea/underside beneath it).
+static func terrain_material() -> StandardMaterial3D:
+	if _terrain_material == null:
+		_terrain_material = StandardMaterial3D.new()
+		_terrain_material.vertex_color_use_as_albedo = true
+		_terrain_material.albedo_color = Color.WHITE
+		_terrain_material.roughness = 0.94
+		_terrain_material.metallic = 0.0
+		_terrain_material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_terrain_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _terrain_material
 
 
 static func outline_material() -> StandardMaterial3D:

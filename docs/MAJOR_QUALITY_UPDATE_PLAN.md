@@ -701,3 +701,38 @@ works as follows:
 If the overlay ever freezes on a phone, the frozen status text now
 identifies the exact stage that is stuck (resource load vs island build
 vs entry), instead of an unexplained blue screen.
+
+## 16. Transparent ground, loop-click zap, adaptive frame rate (2026-12-31)
+
+Owner reports on Android: (1) the ground looks transparent from the player
+view with colors showing underneath, (2) a light electric-zap/click repeats
+every 2-3 s, (3) frame rate should follow what the phone supports.
+
+1. **Ground transparency — visual winding flipped vs collision.** During
+   the terrain fall-through fix only the collision mesh winding was
+   corrected (proven front-facing from above by terrain_walk); the visual
+   mesh kept the opposite order, making its faces back-facing from the
+   player camera. With the shared material's CULL_BACK the terrain was
+   culled from above and the player saw the sea/sky "under" the ground.
+   Fixed by giving the visual mesh the same winding as collision AND a
+   dedicated `Palette.terrain_material()` with CULL_DISABLED. Proof in
+   `terrain_walk_smoke`: streamed tile material renders both sides and
+   visual/collision first-triangle winding signs match.
+2. **Zap every ~2 s — non-seamless procedural loops.** Ambience/music are
+   generated in `AudioManager`: the wind loop (2 s on mobile / 4 s desktop)
+   reset its low-pass state at the wrap point, and the drone used
+   non-integer cycles per loop (82.4 Hz x 4 s), so both clicked at every
+   loop boundary. Wind now crossfades a generated tail into its head;
+   drone oscillators + FM wobble are quantized to integer cycles per loop.
+   `world_systems_smoke` asserts both loop streams wrap with a sample jump
+   < 4000 (int16 units).
+3. **Adaptive frame rate.** `PerformanceManager` now reads
+   `DisplayServer.screen_get_refresh_rate()` (clamped 24-120, fallback 60)
+   as the target, caps `Engine.max_fps` to it, shows it in the FPS label
+   ("FPS n | Medium | 90Hz"), and adaptively scales 3D resolution every
+   1.5 s: below 85% of target it steps down (floor 50% of base), at target
+   for two windows it steps back up — never above the preset/manual scale.
+   Weak phones trade resolution for smoothness; strong displays run at
+   their native 90/120 Hz. `main_menu_smoke` covers target/cap/bounds.
+
+Full suite (8 tests) + game boot pass with 0 errors.

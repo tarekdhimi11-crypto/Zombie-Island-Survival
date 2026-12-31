@@ -205,12 +205,16 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 			var b := a + 1
 			var c := a + segments + 2
 			var d := a + segments + 1
+			# Same winding as the collision mesh: front-facing from above.
+			# (The previous reversed order was back-facing from the player
+			# camera, so the ground was culled and looked transparent with
+			# the sea/underside showing through.)
 			indices.append(a)
+			indices.append(c)
 			indices.append(d)
-			indices.append(c)
 			indices.append(a)
-			indices.append(c)
 			indices.append(b)
+			indices.append(c)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -223,7 +227,7 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 	var visual := MeshInstance3D.new()
 	visual.name = "Tile_%d_%d" % [tx, tz]
 	visual.mesh = mesh
-	visual.material_override = Palette.vertex_material()
+	visual.material_override = Palette.terrain_material()
 	add_child(visual)
 
 	var body := StaticBody3D.new()
