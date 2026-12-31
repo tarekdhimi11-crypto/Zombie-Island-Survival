@@ -121,6 +121,12 @@ func _build_rig() -> void:
 			METAL
 		)
 
+	# Survivor backpack with flap, pocket and a rolled bedroll on top.
+	_box(torso, "Backpack", Vector3(0, 0.14, 0.27), Vector3(0.42, 0.54, 0.22), LEATHER)
+	_box(torso, "BackpackFlap", Vector3(0, 0.36, 0.28), Vector3(0.44, 0.16, 0.24), SHIRT_DARK)
+	_box(torso, "BackpackPocket", Vector3(0, 0.02, 0.39), Vector3(0.26, 0.20, 0.03), SHIRT_DARK)
+	_box(torso, "Bedroll", Vector3(0, 0.52, 0.26), Vector3(0.46, 0.13, 0.16), Color(0.36, 0.30, 0.22))
+
 	var head := Node3D.new()
 	head.name = "Head"
 	head.position = Vector3(0, 0.55, 0)
@@ -133,8 +139,10 @@ func _build_rig() -> void:
 	_box(head, "Nose", Vector3(0, 0.055, -0.194), Vector3(0.055, 0.075, 0.055), SKIN)
 	_box(head, "LeftBrow", Vector3(-0.075, 0.13, -0.178), Vector3(0.07, 0.018, 0.025), STUBBLE)
 	_box(head, "RightBrow", Vector3(0.075, 0.13, -0.178), Vector3(0.07, 0.018, 0.025), STUBBLE)
-	_sphere(head, "LeftEye", Vector3(-0.07, 0.09, -0.182), 0.022, EYE)
-	_sphere(head, "RightEye", Vector3(0.07, 0.09, -0.182), 0.022, EYE)
+	_sphere(head, "LeftEyeWhite", Vector3(-0.07, 0.09, -0.188), 0.03, Color(0.92, 0.90, 0.84))
+	_sphere(head, "RightEyeWhite", Vector3(0.07, 0.09, -0.188), 0.03, Color(0.92, 0.90, 0.84))
+	_sphere(head, "LeftEye", Vector3(-0.07, 0.09, -0.2), 0.02, EYE)
+	_sphere(head, "RightEye", Vector3(0.07, 0.09, -0.2), 0.02, EYE)
 	_box(head, "Mouth", Vector3(0, -0.005, -0.18), Vector3(0.075, 0.016, 0.02), STUBBLE)
 	_sphere(head, "ChinStubble", Vector3(0, -0.055, -0.13), 0.105, STUBBLE)
 	_sphere(head, "LeftSideburn", Vector3(-0.145, 0.005, -0.065), 0.055, STUBBLE)

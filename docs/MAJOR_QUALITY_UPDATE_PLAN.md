@@ -736,3 +736,59 @@ every 2-3 s, (3) frame rate should follow what the phone supports.
    their native 90/120 Hz. `main_menu_smoke` covers target/cap/bounds.
 
 Full suite (8 tests) + game boot pass with 0 errors.
+
+## 17. Full-playtest overhaul: silent audio, gunplay, story gate, streaming (2026-12-31)
+
+A headless "gameplay bot" played the real NEW GAME path end to end (menu ->
+entry -> walk to the balcony -> dialogue -> opening film -> speed checks ->
+combat). Four real defects surfaced that unit smokes had missed:
+
+1. **All procedural audio was silent.** `_write_sample` encoded samples into
+   `stream.data` *after* assignment; in Godot 4.4 that mutates a copy-on-write
+   temporary and every sample is lost (proven by probe: encode-then-assign
+   keeps values, assign-then-encode reads back zeros). All 15 synthetic
+   streams (wind, drone, gunshot, melee, groans, UI...) were pure silence.
+   Generators now encode into a local `PackedByteArray` and assign once;
+   `world_systems_smoke` also asserts a non-zero peak so it cannot pass
+   vacuously. Groan/creak use phase-integrated FM (the old `sin(f(t)*t)`
+   phase jumps crackled).
+2. **Pistol/rifle shot backwards.** `_resolve_hits` used
+   `camera.global_transform.basis.z` (the camera's *back* axis) as the shot
+   direction, so firearms never damaged anything in front of the player.
+   Fixed to `-basis.z`; `story_combat_smoke` now asserts a front zombie
+   actually loses health from a pistol shot (previously it only checked
+   ammo consumption).
+3. **Hero-house door blocked the story opening.** The front door started
+   closed and required an interact the opening walk never performs, so the
+   balcony dialogue could never trigger in normal play. Houses take a
+   `door_open` config flag (`building_builder`); the hero house starts open.
+4. **Video watchdog blind spot.** If the film stream stalled while reporting
+   `is_playing()`, the opening beat hung forever. The watchdog now records
+   `stream_position` at stage 1 and falls back to comic panels if the
+   position is frozen at stage 3.
+
+Performance/streaming, same pass:
+
+- Terrain tiles split into collision (never deferred) and visual builds;
+  only the radius-2 neighbourhood builds visuals immediately, outer tiles
+  queue and build 3 per frame — walking stops paying multi-tile hitch
+  spikes while ground always exists underfoot.
+- Travelling zone loads are capped at one zone build per frame (entry still
+  force-loads everything under the loading screen).
+
+Graphics/characters (still comic-ink direction, higher fidelity within it):
+
+- `MeshBatch.add_box` default ink shading 0.14 -> 0.38 with stronger baked
+  face factors (top 1.0 / front 0.88 / back 0.70 / sides 0.84-0.78 /
+  underside 0.58) — all box-built props and characters read with real
+  form instead of flat fills.
+- Character rigs: jaws, eye-whites behind irises, scalp-wound patches,
+  decayed zombie asymmetry (uneven arms, tilted head), hero backpack with
+  flap/pocket/rolled bedroll.
+
+Verification: full 8-test suite green (terrain including a new island-wide
+grounding sweep of coarse drops across all land, world systems, menu,
+story flow, layout, combat, animation, touch) plus the gameplay bot:
+balcony reached in 1.5 s, dialogue + film/skip complete, walk 5.0 m/s,
+sprint 8.3 m/s, pistol kills (60 -> 0) and melee damages (60 -> 28) in the
+real scene. Temporary probes were deleted before packaging.

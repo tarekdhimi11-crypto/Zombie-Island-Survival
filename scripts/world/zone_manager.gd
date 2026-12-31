@@ -37,15 +37,16 @@ func _process(_delta: float) -> void:
 ## Loads/unloads zones around the player right now (entry safety: GameRoot
 ## calls this after spawning so the hero house exists immediately).
 func force_refresh() -> void:
-	_refresh_zones()
+	_refresh_zones(true)
 
 
-func _refresh_zones() -> void:
+func _refresh_zones(load_all: bool = false) -> void:
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player") as Node3D
 		if _player == null:
 			return
 	var player_xz := Vector2(_player.global_position.x, _player.global_position.z)
+	var loaded_one := false
 	var count := mini(zone_scenes.size(), zone_ids.size())
 	for index in range(count):
 		var scene := zone_scenes[index]
@@ -56,7 +57,11 @@ func _refresh_zones() -> void:
 		if _loaded_zones.has(zone_id):
 			if distance > unload_distance:
 				_unload_zone(zone_id)
-		elif distance <= load_distance:
+		elif distance <= load_distance and (load_all or not loaded_one):
+			# One zone build per frame while travelling: building every
+			# in-range zone synchronously in one _process was the main
+			# travel hitch. Entry still loads everything (force_refresh).
+			loaded_one = true
 			_load_zone(scene, zone_id)
 
 

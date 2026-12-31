@@ -12,6 +12,9 @@ const COLLISION_MARGIN := 80.0
 const COLLISION_STEP := 4.0
 ## Tiles within this Chebyshev distance of the player's tile ALWAYS collide.
 const GUARANTEE_TILES := 1
+## Visual meshes within this Chebyshev tile radius build immediately;
+## outer tiles queue and build a few per frame (see _process).
+const VISUAL_IMMEDIATE_RADIUS := 2
 
 @export var player_path: NodePath
 
@@ -21,6 +24,7 @@ var _quality_step: float = 12.0
 var _collision_radius: float = 360.0
 var _last_player_tile := Vector2i(999, 999)
 var _check_timer := 0.0
+var _pending_visual: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -56,6 +60,7 @@ func _on_quality_changed(_quality: int) -> void:
 		if is_instance_valid(entry["body"]):
 			entry["body"].queue_free()
 	_tiles.clear()
+	_pending_visual.clear()
 	_last_player_tile = Vector2i(999, 999)
 	if is_node_ready():
 		_update_tiles(true)
@@ -89,6 +94,18 @@ func _process(delta: float) -> void:
 	if _check_timer >= 0.25:
 		_check_timer = 0.0
 		_update_tiles(false)
+	# Deferred outer visuals: a few queued tiles per frame, so neither
+	# entry nor fast travel hitches on a full ring of heightfield sampling.
+	var budget := 3
+	while budget > 0 and not _pending_visual.is_empty():
+		budget -= 1
+		var key: Vector2i = _pending_visual.pop_back()
+		if not _tiles.has(key):
+			continue
+		var pending_entry: Dictionary = _tiles[key]
+		if pending_entry.get("visual") == null:
+			var pending_origin: Vector2 = pending_entry["origin"]
+			_build_visual_for(pending_entry, key.x, key.y, pending_origin.x, pending_origin.y)
 
 
 func _tile_of(px: float, pz: float) -> Vector2i:
@@ -110,7 +127,12 @@ func _update_tiles(_force: bool) -> void:
 			var origin_z := -IslandLayout.ISLAND_SIZE.y * 0.5 + float(tz) * TILE_SIZE
 			var should_exist := absi(tx - center_tile.x) <= tile_radius and absi(tz - center_tile.y) <= tile_radius
 			if should_exist and not _tiles.has(key):
-				_tiles[key] = _build_tile(tx, tz, origin_x, origin_z)
+				var entry: Dictionary = _build_tile(tx, tz, origin_x, origin_z)
+				_tiles[key] = entry
+				if maxi(absi(tx - center_tile.x), absi(tz - center_tile.y)) <= VISUAL_IMMEDIATE_RADIUS:
+					_build_visual_for(entry, tx, tz, origin_x, origin_z)
+				elif not _pending_visual.has(key):
+					_pending_visual.append(key)
 			elif not should_exist and _tiles.has(key):
 				_destroy_tile(key)
 	# Collision state: the player's tile and its 8 neighbours always collide;
@@ -181,7 +203,12 @@ func _build_collision_mesh(origin_x: float, origin_z: float) -> ArrayMesh:
 	return mesh
 
 
-func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictionary:
+## Builds (or rebuilds) the visual heightfield mesh for one tile entry.
+## Split from _build_tile so outer-ring visuals can be deferred a few
+## tiles per frame instead of hitching entry and fast travel on a full
+## ring of heightfield sampling; collision is never deferred (see
+## _set_collision / GUARANTEE_TILES).
+func _build_visual_for(entry: Dictionary, tx: int, tz: int, origin_x: float, origin_z: float) -> void:
 	var segments := maxi(4, int(round(TILE_SIZE / _quality_step)))
 	var step := TILE_SIZE / float(segments)
 	var vertices := PackedVector3Array()
@@ -206,9 +233,6 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 			var c := a + segments + 2
 			var d := a + segments + 1
 			# Same winding as the collision mesh: front-facing from above.
-			# (The previous reversed order was back-facing from the player
-			# camera, so the ground was culled and looked transparent with
-			# the sea/underside showing through.)
 			indices.append(a)
 			indices.append(c)
 			indices.append(d)
@@ -229,7 +253,10 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 	visual.mesh = mesh
 	visual.material_override = Palette.terrain_material()
 	add_child(visual)
+	entry["visual"] = visual
 
+
+func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictionary:
 	var body := StaticBody3D.new()
 	body.name = "TileCollision_%d_%d" % [tx, tz]
 	body.collision_layer = 0
@@ -238,7 +265,7 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 	body.add_child(shape)
 	add_child(body)
 	return {
-		"visual": visual,
+		"visual": null,
 		"body": body,
 		"origin": Vector2(origin_x, origin_z),
 		"collision_mesh": null,
@@ -248,6 +275,7 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 func _destroy_tile(key: Vector2i) -> void:
 	var entry: Dictionary = _tiles[key]
 	_tiles.erase(key)
+	_pending_visual.erase(key)
 	if is_instance_valid(entry["visual"]):
 		(entry["visual"] as MeshInstance3D).queue_free()
 	if is_instance_valid(entry["body"]):

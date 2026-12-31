@@ -49,7 +49,7 @@ func add_box(
 	size: Vector3,
 	color: Color,
 	rotation_y: float = 0.0,
-	ink_shading: float = 0.14
+	ink_shading: float = 0.38
 ) -> void:
 	var h := size * 0.5
 	var corners := [
@@ -62,12 +62,12 @@ func add_box(
 	for i in range(8):
 		corners[i] = center + basis * corners[i]
 	var faces := [
-		[4, 5, 6, 7, 0.92],  # +Z
-		[1, 0, 3, 2, 0.78],  # -Z
-		[0, 4, 7, 3, 0.84],  # -X
-		[5, 1, 2, 6, 0.88],  # +X
+		[4, 5, 6, 7, 0.88],  # +Z
+		[1, 0, 3, 2, 0.70],  # -Z
+		[0, 4, 7, 3, 0.78],  # -X
+		[5, 1, 2, 6, 0.84],  # +X
 		[3, 7, 6, 2, 1.0],   # +Y
-		[0, 1, 5, 4, 0.65],  # -Y
+		[0, 1, 5, 4, 0.58],  # -Y
 	]
 	for face in faces:
 		var shade: float = lerpf(1.0, float(face[4]), ink_shading)

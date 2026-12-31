@@ -134,6 +134,18 @@ func _run() -> void:
 	if not _check(zombie.state == Zombie.State.INVESTIGATE, "Zombie should investigate heard noise."):
 		get_tree().quit(1)
 		return
+	# Pistol ray must hit forwards: zombie 6 m in front of the player
+	# (regression test for the backwards-shot bug).
+	zombie.global_position = Vector3(10.0, 1.0, 10.0)
+	player.global_position = Vector3(10.0, 1.0, 4.0)
+	player.rotation.y = PI
+	weapons.switch_to(&"pistol")
+	await get_tree().create_timer(0.8).timeout
+	var hp_before_shot: float = zombie.health
+	if not _check(weapons.fire() and zombie.health < hp_before_shot, "Pistol shot should damage a zombie in front of the player."):
+		get_tree().quit(1)
+		return
+
 	zombie.take_damage(500.0)
 	if not _check(zombie.is_dead and zombie.state == Zombie.State.DEAD, "Lethal damage should kill the zombie."):
 		get_tree().quit(1)

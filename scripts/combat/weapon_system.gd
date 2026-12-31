@@ -157,7 +157,9 @@ func _resolve_hits(range_m: float, damage: float, is_melee: bool = false) -> voi
 		direction = -Vector3(sin(_player.rotation.y), 0, cos(_player.rotation.y))
 	else:
 		origin = _camera.global_position
-		direction = _camera.global_transform.basis.z.normalized()
+		# Camera3D looks along its -Z axis; +basis.z would shoot backwards
+		# (pistols/rifle never damaged anything in front of the player).
+		direction = -_camera.global_transform.basis.z.normalized()
 	var query := PhysicsRayQueryParameters3D.create(
 		origin, origin + direction * range_m,
 		0xFFFFFFFF, [_player.get_rid()]

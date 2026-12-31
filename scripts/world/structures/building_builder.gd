@@ -165,6 +165,7 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 	if enterable:
 		door = Door.new()
 		door.name = "Door"
+		door.is_open = bool(cfg.get("door_open", false))
 		door.position = Vector3(-DOOR_WIDTH * 0.5, 0.22, front_z - 0.08)
 		root.add_child(door)
 		# Interior furnishings to search.

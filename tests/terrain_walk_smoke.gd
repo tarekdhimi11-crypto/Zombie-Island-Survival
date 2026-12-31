@@ -120,6 +120,34 @@ func _run() -> void:
 		"pier: feet rest on deck height (y=%.2f deck=%.2f)" % [_player.global_position.y, pier_deck_y]
 	)
 
+	# Island-wide grounding sweep: coarse grid drops tracking minimum
+	# clearance every physics frame — a fall-through hole shows as a deep
+	# negative dip even if the fall rescue later lifts the player back.
+	var sweep_failures := 0
+	var sweep_checked := 0
+	for gx in range(-1500, 1600, 200):
+		for gz in range(-1100, 1200, 200):
+			var analytic_at_drop := IslandTerrain.height_at(float(gx), float(gz))
+			if analytic_at_drop < 1.0:
+				continue  # open water
+			_place(float(gx), float(gz), 3.0)
+			var min_clearance := 99.0
+			var sweep_waited := 0.0
+			var sweep_landed := false
+			while sweep_waited < 1.6:
+				await get_tree().physics_frame
+				sweep_waited += get_physics_process_delta_time()
+				var clearance_now := _player.global_position.y - IslandTerrain.height_at(_player.global_position.x, _player.global_position.z)
+				min_clearance = minf(min_clearance, clearance_now)
+				if _player.is_on_floor() and absf(_player.velocity.y) < 0.5:
+					sweep_landed = true
+					break
+			sweep_checked += 1
+			if not sweep_landed or min_clearance < -3.5:
+				sweep_failures += 1
+				printerr("  SWEEP FAIL at (%d,%d): landed=%s min_clearance=%.2f y=%.2f analytic=%.2f" % [gx, gz, sweep_landed, min_clearance, _player.global_position.y, analytic_at_drop])
+	_check(sweep_failures == 0, "island grounding sweep passed (%d drops, %d failures)" % [sweep_checked, sweep_failures])
+
 	# Visual grounding: terrain must never be culled from the player's
 	# viewpoint (the "transparent ground showing colors underneath" bug).
 	# Visual winding must match the proven collision winding, and the

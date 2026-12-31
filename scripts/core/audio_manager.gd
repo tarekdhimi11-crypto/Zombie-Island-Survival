@@ -149,9 +149,17 @@ func _new_wav(frames: int, loop: bool) -> AudioStreamWAV:
 	return stream
 
 
-func _write_sample(stream: AudioStreamWAV, index: int, value: float) -> void:
-	var sample := clampi(int(value * 26000.0), -32767, 32767)
-	stream.data.encode_s16(index * 2, sample)
+## Encodes float samples into the stream. IMPORTANT: samples are encoded
+## into a LOCAL PackedByteArray which is then assigned to `stream.data`.
+## Writing via `stream.data.encode_s16(...)` mutates a copy-on-write
+## temporary and silently loses every sample — all procedural audio was
+## silence on Godot 4.4 (verified by probe).
+func _encode_samples(stream: AudioStreamWAV, values: PackedFloat32Array) -> void:
+	var data := PackedByteArray()
+	data.resize(values.size() * 2)
+	for i in range(values.size()):
+		data.encode_s16(i * 2, clampi(int(values[i] * 30000.0), -32767, 32767))
+	stream.data = data
 
 
 func _make_wind(seconds: float, loop: bool) -> AudioStreamWAV:
@@ -176,8 +184,8 @@ func _make_wind(seconds: float, loop: bool) -> AudioStreamWAV:
 		for i in range(fade_frames):
 			var w := float(i) / float(maxi(fade_frames, 1))
 			values[i] = lerpf(values[frames + i], values[i], w)
-	for i in range(frames):
-		_write_sample(stream, i, values[i])
+		values.resize(frames)
+	_encode_samples(stream, values)
 	return stream
 
 
@@ -190,6 +198,8 @@ func _make_drone(seconds: float, loop: bool) -> AudioStreamWAV:
 	var f1 := _loop_freq(55.0, seconds, loop)
 	var f2 := _loop_freq(82.4, seconds, loop)
 	var f3 := _loop_freq(110.0, seconds, loop)
+	var values := PackedFloat32Array()
+	values.resize(frames)
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
 		var value := sin(t * TAU * f1) * 0.32 + sin(t * TAU * f2) * 0.16
@@ -198,7 +208,8 @@ func _make_drone(seconds: float, loop: bool) -> AudioStreamWAV:
 		var fade := 1.0
 		if not loop:
 			fade = minf(1.0, t * 4.0) * minf(1.0, (seconds - t) * 4.0)
-		_write_sample(stream, i, value * fade)
+		values[i] = value * fade
+	_encode_samples(stream, values)
 	return stream
 
 
@@ -211,60 +222,87 @@ func _loop_freq(freq: float, seconds: float, loop: bool) -> float:
 func _make_noise_burst(seconds: float, decay: float, cutoff: float, gain: float) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
 	var stream := _new_wav(frames, false)
+	var values := PackedFloat32Array()
+	values.resize(frames)
 	var filtered := 0.0
 	var alpha := clampf(cutoff / float(SAMPLE_RATE), 0.01, 0.9)
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
 		filtered = lerpf(filtered, _rng.randf_range(-1.0, 1.0), alpha)
 		var env := pow(maxf(0.0, 1.0 - t / seconds), decay * 3.0)
-		_write_sample(stream, i, filtered * env * gain)
+		values[i] = filtered * env * gain
+	_encode_samples(stream, values)
 	return stream
 
 
 func _make_clicks(seconds: float, count: int, freq: float) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
 	var stream := _new_wav(frames, false)
+	var values := PackedFloat32Array()
+	values.resize(frames)
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
 		var pulse := fposmod(t / seconds * float(count), 1.0)
-		var env := exp(-pulse * 22.0)
+		var env := exp(-pulse * 22.0) * minf(1.0, pulse * 60.0)
 		var noise := _rng.randf_range(-1.0, 1.0)
-		_write_sample(stream, i, (sin(t * TAU * freq) * 0.6 + noise * 0.4) * env * 0.5)
+		values[i] = (sin(t * TAU * freq) * 0.6 + noise * 0.4) * env * 0.5
+	_encode_samples(stream, values)
 	return stream
 
 
 func _make_groan(seconds: float) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
 	var stream := _new_wav(frames, false)
+	var values := PackedFloat32Array()
+	values.resize(frames)
+	# Integrate the oscillator phase: evaluating sin(TAU * f(t) * t) with a
+	# time-varying f produces phase jumps (audible crackle). Noise breath
+	# is smoothed through a one-pole filter instead of per-sample white.
+	var phase := 0.0
+	var noise_state := 0.0
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
-		var env := sin(PI * t / seconds)
 		var base := 88.0 + 18.0 * sin(t * 7.0) - 22.0 * (t / seconds)
-		var value := sin(t * TAU * base) * 0.5 + sin(t * TAU * base * 1.98) * 0.22
-		value += _rng.randf_range(-1.0, 1.0) * 0.08
-		_write_sample(stream, i, value * env * 0.7)
+		phase += TAU * base / SAMPLE_RATE
+		noise_state = lerpf(noise_state, _rng.randf_range(-1.0, 1.0), 0.08)
+		var env := sin(PI * t / seconds)
+		var value := sin(phase) * 0.5 + sin(phase * 1.98) * 0.22 + noise_state * 0.10
+		values[i] = value * env * 0.7
+	_encode_samples(stream, values)
 	return stream
 
 
 func _make_creak(seconds: float) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
 	var stream := _new_wav(frames, false)
+	var values := PackedFloat32Array()
+	values.resize(frames)
+	# Integrated phase with a smoothed frequency track (the previous
+	# per-sample random frequency inside sin(f * t) was pure crackle).
+	var phase := 0.0
+	var freq_smooth := 220.0
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
+		var target := 220.0 + 140.0 * sin(t * 11.0) + _rng.randf_range(-24.0, 24.0)
+		freq_smooth = lerpf(freq_smooth, target, 0.01)
+		phase += TAU * freq_smooth / SAMPLE_RATE
 		var env := sin(PI * t / seconds)
-		var freq := 220.0 + 140.0 * sin(t * 11.0) + _rng.randf_range(-12.0, 12.0)
-		_write_sample(stream, i, sin(t * TAU * freq) * env * 0.35)
+		values[i] = sin(phase) * env * 0.35
+	_encode_samples(stream, values)
 	return stream
 
 
 func _make_tone(seconds: float, start_freq: float, end_freq: float) -> AudioStreamWAV:
 	var frames := int(seconds * SAMPLE_RATE)
 	var stream := _new_wav(frames, false)
+	var values := PackedFloat32Array()
+	values.resize(frames)
 	var phase := 0.0
 	for i in range(frames):
 		var t := float(i) / SAMPLE_RATE
 		var freq := lerpf(start_freq, end_freq, t / seconds)
 		phase += TAU * freq / SAMPLE_RATE
 		var env := minf(1.0, t * 30.0) * pow(maxf(0.0, 1.0 - t / seconds), 1.5)
-		_write_sample(stream, i, sin(phase) * env * 0.5)
+		values[i] = sin(phase) * env * 0.5
+	_encode_samples(stream, values)
 	return stream

@@ -72,7 +72,7 @@ static func _build_residential(
 		{
 			"name": "HeroHouse", "width": 10.0, "depth": 8.0, "floors": 2,
 			"wall_color": Palette.PLASTER_DIRTY, "roof_color": Palette.ROOF_SLATE,
-			"enterable": true, "porch": true, "porch_depth": 2.6, "interior_light": true,
+			"enterable": true, "door_open": true, "porch": true, "porch_depth": 2.6, "interior_light": true,
 			"loot_item": "medkit", "loot_amount": 1,
 		}
 	)

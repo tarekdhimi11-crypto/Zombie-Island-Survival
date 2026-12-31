@@ -111,6 +111,7 @@ func _build_rig() -> void:
 		b.add_box(Vector3(0, 0.08, 0), Vector3(0.32, 0.34, 0.30), a.skin)
 		b.add_box(Vector3(0, 0.25, 0.02), Vector3(0.34, 0.12, 0.32), a.hair)
 		b.add_box(Vector3(0, -0.05, -0.16), Vector3(0.06, 0.07, 0.05), a.skin)
+		b.add_box(Vector3(0, -0.115, -0.06), Vector3(0.25, 0.09, 0.24), a.skin.darkened(0.06))
 		if a.stubble:
 			b.add_box(Vector3(0, -0.09, -0.155), Vector3(0.24, 0.06, 0.02), a.hair)
 		if a.freckles:
@@ -129,6 +130,7 @@ func _build_rig() -> void:
 				b.add_box(Vector3(0.15, -0.06, 0.08), Vector3(0.09, 0.42, 0.16), a.hair)
 			&"ragged":
 				b.add_box(Vector3(0, 0.30, -0.05), Vector3(0.30, 0.06, 0.22), a.hair)
+				b.add_box(Vector3(0.13, 0.20, 0.06), Vector3(0.13, 0.10, 0.16), Color(0.30, 0.12, 0.10))
 		if a.accessory == &"pendant":
 			# Distinctive gold necklace worn by the child (continuity anchor).
 			b.add_box(Vector3(0, -0.11, -0.16), Vector3(0.04, 0.06, 0.02), Palette.PENDANT_GOLD)
@@ -136,11 +138,13 @@ func _build_rig() -> void:
 			b.add_box(Vector3(0, 0.0, -0.17), Vector3(0.26, 0.12, 0.03), Palette.MEDICAL_WHITE * 0.8)
 	)
 	_left_eye = _part(_head, "LeftEye", func(b: MeshBatch) -> void:
-		b.add_box(Vector3.ZERO, Vector3(0.045, 0.038, 0.02), a.eye_color)
+		b.add_box(Vector3.ZERO, Vector3(0.062, 0.052, 0.014), Color(0.92, 0.90, 0.84))
+		b.add_box(Vector3(0, 0, -0.006), Vector3(0.045, 0.038, 0.02), a.eye_color)
 	)
 	_left_eye.position = Vector3(-0.075, 0.10, -0.158)
 	_right_eye = _part(_head, "RightEye", func(b: MeshBatch) -> void:
-		b.add_box(Vector3.ZERO, Vector3(0.045, 0.038, 0.02), a.eye_color)
+		b.add_box(Vector3.ZERO, Vector3(0.062, 0.052, 0.014), Color(0.92, 0.90, 0.84))
+		b.add_box(Vector3(0, 0, -0.006), Vector3(0.045, 0.038, 0.02), a.eye_color)
 	)
 	_right_eye.position = Vector3(0.075, 0.10, -0.158)
 	_part(_head, "LeftBrow", func(b: MeshBatch) -> void:
@@ -170,6 +174,20 @@ func _build_rig() -> void:
 	_right_arm = _make_limb(_torso, "RightArm", 0.31, 0.38, a.jacket, a.skin)
 	_left_leg = _make_limb(_rig, "LeftLeg", -0.13, 0.78, a.pants, a.boots)
 	_right_leg = _make_limb(_rig, "RightLeg", 0.13, 0.78, a.pants, a.boots)
+
+	if a.decayed:
+		# Asymmetric infected silhouette: one arm hangs longer and the head
+		# cocks to one side. Applied to mesh holders so the animation
+		# tracks on the pivots are unaffected.
+		var left_arm_mesh := _left_arm.get_node_or_null("LimbMesh") as Node3D
+		if left_arm_mesh != null:
+			left_arm_mesh.scale.y = 1.08
+		var right_arm_mesh := _right_arm.get_node_or_null("LimbMesh") as Node3D
+		if right_arm_mesh != null:
+			right_arm_mesh.scale.y = 0.94
+		var head_mesh := _head.get_node_or_null("HeadMesh") as Node3D
+		if head_mesh != null:
+			head_mesh.rotation.z = 0.15
 
 	animation_player = AnimationPlayer.new()
 	animation_player.name = "AnimationPlayer"

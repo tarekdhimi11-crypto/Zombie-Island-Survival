@@ -126,6 +126,14 @@ func _run() -> void:
 			get_tree().quit(1)
 			return
 		var frames := stream.data.size() / 2
+		# Regression: samples once encoded through a copy-on-write temporary
+		# were silently lost (all-zero stream); the wrap check passed vacuously.
+		var peak := 0
+		for frame_index in range(frames):
+			peak = maxi(peak, absi(stream.data.decode_s16(frame_index * 2)))
+		if not _check(peak > 500, "%s is not silent (peak %d)." % [sound_id, peak]):
+			get_tree().quit(1)
+			return
 		var first_sample := stream.data.decode_s16(0)
 		var last_sample := stream.data.decode_s16((frames - 1) * 2)
 		if not _check(
