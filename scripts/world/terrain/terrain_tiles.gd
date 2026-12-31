@@ -83,9 +83,12 @@ func _update_tiles(force: bool) -> void:
 				var entry: Dictionary = _tiles[key]
 				var needs_collision := distance <= _collision_radius + TILE_SIZE * 0.7
 				var body: StaticBody3D = entry["body"]
-				if needs_collision and body.collision_layer == 0:
+				var shape := body.get_node_or_null("TileShape") as CollisionShape3D
+				if needs_collision:
+					if shape != null and shape.shape == null:
+						shape.shape = (entry["visual"] as MeshInstance3D).mesh.create_trimesh_shape()
 					body.collision_layer = 1
-				elif not needs_collision and body.collision_layer != 0:
+				elif body.collision_layer != 0:
 					body.collision_layer = 0
 
 
@@ -140,7 +143,9 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 	var player_xz := Vector2(_player.global_position.x, _player.global_position.z) if _player != null else tile_center
 	body.collision_layer = 1 if player_xz.distance_to(tile_center) <= _collision_radius + TILE_SIZE * 0.7 else 0
 	var shape := CollisionShape3D.new()
-	shape.shape = mesh.create_trimesh_shape()
+	shape.name = "TileShape"
+	if body.collision_layer != 0:
+		shape.shape = mesh.create_trimesh_shape()
 	body.add_child(shape)
 	add_child(body)
 	return {"visual": visual, "body": body}

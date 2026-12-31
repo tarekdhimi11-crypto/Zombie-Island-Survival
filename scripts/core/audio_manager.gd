@@ -99,9 +99,9 @@ func _get_stream(sound_id: StringName) -> AudioStreamWAV:
 	var stream: AudioStreamWAV
 	match sound_id:
 		&"wind_ambience":
-			stream = _make_wind(4.0, true)
+			stream = _make_wind(2.0 if OS.has_feature("mobile") else 4.0, true)
 		&"cinematic_drone":
-			stream = _make_drone(8.0, true)
+			stream = _make_drone(4.0 if OS.has_feature("mobile") else 8.0, true)
 		&"gunshot":
 			stream = _make_noise_burst(0.22, 0.98, 900.0, 1.0)
 		&"rifle_shot":
