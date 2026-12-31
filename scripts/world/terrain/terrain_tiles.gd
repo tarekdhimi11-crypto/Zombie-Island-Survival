@@ -6,6 +6,12 @@ const TILE_SIZE := 200.0
 const GRID_X := 16  # 3200 / 200
 const GRID_Z := 12  # 2400 / 200
 const COLLISION_MARGIN := 80.0
+## Fixed fine resolution for collision meshes, independent of visual quality,
+## so slopes sampled by the analytic height function stay walkable. The
+## analytic detail term is damped to wavelengths this step can represent.
+const COLLISION_STEP := 4.0
+## Tiles within this Chebyshev distance of the player's tile ALWAYS collide.
+const GUARANTEE_TILES := 1
 
 @export var player_path: NodePath
 
@@ -48,22 +54,30 @@ func _process(delta: float) -> void:
 		_player = get_tree().get_first_node_in_group("player") as Node3D
 		if _player == null:
 			return
-	_check_timer += delta
-	if _check_timer < 0.25:
+	# Synchronous rebuild the moment the player enters a new tile (including
+	# story teleports): nearby ground collision must exist before the next
+	# physics step, never up to a quarter second later.
+	var tile := _tile_of(_player.global_position.x, _player.global_position.z)
+	if tile != _last_player_tile:
+		_check_timer = 0.0
+		_update_tiles(true)
 		return
-	_check_timer = 0.0
-	_update_tiles(false)
+	_check_timer += delta
+	if _check_timer >= 0.25:
+		_check_timer = 0.0
+		_update_tiles(false)
 
 
-func _update_tiles(force: bool) -> void:
-	var px := _player.global_position.x if _player != null and is_instance_valid(_player) else 0.0
-	var pz := _player.global_position.z if _player != null and is_instance_valid(_player) else 0.0
-	var center_tile := Vector2i(
+func _tile_of(px: float, pz: float) -> Vector2i:
+	return Vector2i(
 		clampi(int(floor((px + IslandLayout.ISLAND_SIZE.x * 0.5) / TILE_SIZE)), 0, GRID_X - 1),
 		clampi(int(floor((pz + IslandLayout.ISLAND_SIZE.y * 0.5) / TILE_SIZE)), 0, GRID_Z - 1)
 	)
-	if not force and center_tile == _last_player_tile:
-		return
+
+func _update_tiles(_force: bool) -> void:
+	var px := _player.global_position.x if _player != null and is_instance_valid(_player) else 0.0
+	var pz := _player.global_position.z if _player != null and is_instance_valid(_player) else 0.0
+	var center_tile := _tile_of(px, pz)
 	_last_player_tile = center_tile
 	var tile_radius := int(ceil((_collision_radius + COLLISION_MARGIN) / TILE_SIZE)) + 1
 	for tx in range(GRID_X):
@@ -71,25 +85,77 @@ func _update_tiles(force: bool) -> void:
 			var key := Vector2i(tx, tz)
 			var origin_x := -IslandLayout.ISLAND_SIZE.x * 0.5 + float(tx) * TILE_SIZE
 			var origin_z := -IslandLayout.ISLAND_SIZE.y * 0.5 + float(tz) * TILE_SIZE
-			var center_x := origin_x + TILE_SIZE * 0.5
-			var center_z := origin_z + TILE_SIZE * 0.5
-			var distance := Vector2(px - center_x, pz - center_z).length()
 			var should_exist := absi(tx - center_tile.x) <= tile_radius and absi(tz - center_tile.y) <= tile_radius
 			if should_exist and not _tiles.has(key):
 				_tiles[key] = _build_tile(tx, tz, origin_x, origin_z)
 			elif not should_exist and _tiles.has(key):
 				_destroy_tile(key)
-			elif _tiles.has(key):
-				var entry: Dictionary = _tiles[key]
-				var needs_collision := distance <= _collision_radius + TILE_SIZE * 0.7
-				var body: StaticBody3D = entry["body"]
-				var shape := body.get_node_or_null("TileShape") as CollisionShape3D
-				if needs_collision:
-					if shape != null and shape.shape == null:
-						shape.shape = (entry["visual"] as MeshInstance3D).mesh.create_trimesh_shape()
-					body.collision_layer = 1
-				elif body.collision_layer != 0:
-					body.collision_layer = 0
+	# Collision state: the player's tile and its 8 neighbours always collide;
+	# the outer streamed ring follows the quality radius.
+	for key in _tiles.keys():
+		var entry: Dictionary = _tiles[key]
+		var chebyshev := maxi(absi(key.x - center_tile.x), absi(key.y - center_tile.y))
+		var origin: Vector2 = entry["origin"]
+		var distance := Vector2(px - (origin.x + TILE_SIZE * 0.5), pz - (origin.y + TILE_SIZE * 0.5)).length()
+		var needs_collision := chebyshev <= GUARANTEE_TILES or distance <= _collision_radius + TILE_SIZE * 0.7
+		_set_collision(entry, needs_collision)
+
+
+func _set_collision(entry: Dictionary, enabled: bool) -> void:
+	var body: StaticBody3D = entry["body"]
+	if not is_instance_valid(body):
+		return
+	if enabled:
+		var shape := body.get_node_or_null("TileShape") as CollisionShape3D
+		if shape != null and shape.shape == null:
+			var collision_mesh: ArrayMesh = entry["collision_mesh"]
+			if collision_mesh == null:
+				var origin: Vector2 = entry["origin"]
+				collision_mesh = _build_collision_mesh(origin.x, origin.y)
+				entry["collision_mesh"] = collision_mesh
+			var trimesh := collision_mesh.create_trimesh_shape()
+			if "backface_collision" in trimesh:
+				trimesh.set("backface_collision", true)
+			shape.shape = trimesh
+		body.collision_layer = 1
+	elif body.collision_layer != 0:
+		body.collision_layer = 0
+
+
+## Fine trimesh (fixed 5 m step) used only for collision, so the walkable
+## surface matches the analytic terrain on slopes at every quality level.
+func _build_collision_mesh(origin_x: float, origin_z: float) -> ArrayMesh:
+	var segments := int(round(TILE_SIZE / COLLISION_STEP))
+	var step := TILE_SIZE / float(segments)
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for iz in range(segments + 1):
+		for ix in range(segments + 1):
+			var x := origin_x + float(ix) * step
+			var z := origin_z + float(iz) * step
+			vertices.append(Vector3(x, IslandTerrain.height_at(x, z), z))
+	for iz in range(segments):
+		for ix in range(segments):
+			var a := iz * (segments + 1) + ix
+			var b := a + 1
+			var c := a + segments + 2
+			var d := a + segments + 1
+	# Winding intentionally opposite to the visual mesh: Godot physics treats
+	# this order as front-facing from above; the visual order collides only
+	# from below, which caused fall-through-ground. See _set_collision.
+			indices.append(a)
+			indices.append(c)
+			indices.append(d)
+			indices.append(a)
+			indices.append(b)
+			indices.append(c)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictionary:
@@ -139,16 +205,17 @@ func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictiona
 
 	var body := StaticBody3D.new()
 	body.name = "TileCollision_%d_%d" % [tx, tz]
-	var tile_center := Vector2(origin_x + TILE_SIZE * 0.5, origin_z + TILE_SIZE * 0.5)
-	var player_xz := Vector2(_player.global_position.x, _player.global_position.z) if _player != null else tile_center
-	body.collision_layer = 1 if player_xz.distance_to(tile_center) <= _collision_radius + TILE_SIZE * 0.7 else 0
+	body.collision_layer = 0
 	var shape := CollisionShape3D.new()
 	shape.name = "TileShape"
-	if body.collision_layer != 0:
-		shape.shape = mesh.create_trimesh_shape()
 	body.add_child(shape)
 	add_child(body)
-	return {"visual": visual, "body": body}
+	return {
+		"visual": visual,
+		"body": body,
+		"origin": Vector2(origin_x, origin_z),
+		"collision_mesh": null,
+	}
 
 
 func _destroy_tile(key: Vector2i) -> void:

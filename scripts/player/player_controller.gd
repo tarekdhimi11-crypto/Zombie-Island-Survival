@@ -30,6 +30,11 @@ var _default_camera_fov := 70.0
 
 
 func _ready() -> void:
+	# Stick to the ground over crests and downhill slopes instead of going
+	# airborne between coarse collision triangles.
+	floor_snap_length = 0.6
+	floor_max_angle = deg_to_rad(55.0)
+	safe_margin = 0.1
 	camera_pivot.global_position = global_position + Vector3(0.0, 1.5, 0.0)
 	camera_pivot.global_rotation.y = camera_yaw
 	spring_arm.add_excluded_object(get_rid())
@@ -90,6 +95,9 @@ func _physics_process(delta: float) -> void:
 	_update_crouch()
 	if not is_on_floor():
 		velocity += get_gravity() * delta
+		# Terminal velocity: bounds landing penetration per physics frame and
+		# prevents unbounded gravity buildup if contact is ever missed.
+		velocity.y = maxf(velocity.y, -18.0)
 	elif Input.is_action_just_pressed("jump") and not GameState.is_cinematic:
 		velocity.y = jump_velocity
 

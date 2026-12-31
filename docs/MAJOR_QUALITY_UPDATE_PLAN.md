@@ -518,3 +518,30 @@ Owner-directed changes applied on top of the plan above:
 - **Porch/upper-floor collisions** added while staging the balcony (deck, rail, step,
   upper walls and floor slab). The full Phase-1 terrain-collision proof test is still
   pending and is not claimed by this step.
+
+## 10. Phase 1 (terrain collision) — implemented and proven (2026-12-31)
+
+Root cause found by isolation probes: the terrain collision trimesh used the
+visual mesh's triangle winding, which Godot physics treats as front-facing
+from **below**. From above the ground was effectively backface-only, so the
+capsule fell through or wedged on triangle edges (unbounded velocity buildup,
+frozen underground), depending on the spot. Fix, all by construction rather
+than recovery teleports:
+
+- Collision mesh built at a fixed 4 m step with physics-facing winding
+  (opposite to the visual mesh) plus `backface_collision` enabled.
+- Player tile + its 8 neighbours always carry collision; the streamer now
+  rebuilds synchronously on the exact frame the player changes tile
+  (including story teleports) instead of up to 0.25 s later.
+- The analytic fine-detail term no longer contains octaves a 4 m mesh cannot
+  represent (they sagged ~0.4 m below the analytic surface).
+- Harbor pier received a realStaticBody deck (it was visual-only over water).
+- Player: floor snap 0.6 m, floor angle 55 degrees, safe margin 0.1, and a
+  terminal-velocity clamp (-18 m/s).
+
+Proof: `tests/terrain_walk_smoke.tscn` runs the real game scene, drops the
+player from 6 m on residential/forest/mountain/beach terrain (lands within
+0.02 m of the analytic surface), then runs 22-33 m legs over streets, forest
+and mountain slopes, the bridge approach and the beach while sampling every
+physics frame (never below the surface), and lands the player on the pier
+deck. All checks pass; the full pre-existing smoke suite still passes.

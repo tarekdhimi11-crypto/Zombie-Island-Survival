@@ -83,11 +83,15 @@ static func height_at(x: float, z: float) -> float:
 	var base := (rolling + features) * land_mask
 
 	# Fine rolling detail, damped along roads for comfortable traversal.
+	# NOTE: this term must stay representable by the 4 m-step collision mesh in
+	# TerrainTiles (wavelengths >= ~30 m). Higher octaves sagged up to ~0.4 m
+	# below the analytic surface between mesh vertices, letting the capsule
+	# embed into the ground on landing and stick/fall through.
 	var road_info := IslandLayout.nearest_road(Vector2(x, z))
 	var road_dist: float = road_info["distance"]
 	var road_width: float = road_info["width"]
 	var road_blend := 1.0 - smoothstep(road_width * 0.5, road_width * 0.5 + 14.0, road_dist)
-	var detail := (fbm(x * 0.016 + 4.3, z * 0.016 - 2.1) - 0.5) * 5.0
+	var detail := (value_noise(x * 0.016 + 4.3, z * 0.016 - 2.1) - 0.5) * 5.0
 	base += detail * (1.0 - 0.8 * road_blend) * land_mask
 
 	# Gorge carved north-south near X=760, with bridge embankments at Z=200.

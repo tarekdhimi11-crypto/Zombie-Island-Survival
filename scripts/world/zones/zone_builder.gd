@@ -372,6 +372,18 @@ static func _build_harbor(
 			Palette.METAL_RUST.lerp(Palette.MEDICAL_TEAL, rng.randf_range(0.0, 0.5)))
 	var pier_start: Vector3 = pos.call(1380.0, -340.0)
 	PropFactory.add_pier(batch, pier_start + Vector3(0, 1.0, 0), Vector2.RIGHT, 90.0, 6.0)
+	# The pier deck is walkable out over the water, so it needs real collision
+	# (the batch above is visual only). Deck top sits 0.1 m above pier_start.y.
+	var pier_body := StaticBody3D.new()
+	pier_body.name = "PierCollision"
+	var pier_shape := CollisionShape3D.new()
+	var pier_box := BoxShape3D.new()
+	pier_box.size = Vector3(6.0, 0.3, 90.0)
+	pier_shape.shape = pier_box
+	pier_body.add_child(pier_shape)
+	pier_body.rotation.y = atan2(-Vector2.RIGHT.x, -Vector2.RIGHT.y)
+	pier_body.position = Vector3(pier_start.x + 45.0, pier_start.y + 1.0 - 0.05, pier_start.z)
+	root.add_child(pier_body)
 	PropFactory.add_boat(
 		batch,
 		Vector3(pier_start.x + 88.0, maxf(IslandLayout.SEA_LEVEL + 0.25, pier_start.y - 0.5), pier_start.z - 4.0),
