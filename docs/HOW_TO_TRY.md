@@ -34,8 +34,8 @@ godot --headless --path . --script res://tests/player_animation_smoke.gd
 
 ## 3. فيديو افتتاحي اختياري للسنتين
 
-يُشغّل `StoryDirector` تلقائياً `res://audio/opening_two_years.mp4` (أو `.ogv`
-عند غيابه) بعد حوار الشرفة، مع ترجمة إنجليزية وعربية متزامنة وزر «تخطي»، ثم يعيد
+يُشغّل `StoryDirector` تلقائياً `res://audio/opening_two_years.ogv` (Theora مدمج
+في Godot 4.4 على كل المنصات، مع دعم `.mp4` اختياري على 4.5+) بعد حوار الشرفة، مع ترجمة إنجليزية وعربية متزامنة وزر «تخطي»، ثم يعيد
 التحكم إلى اللاعب. يمكن حذف الملفين للعودة إلى بديل لوحات الكوميك المدمج.
 
 ## 4. مراجعة تصميم الجزيرة
@@ -49,3 +49,10 @@ godot --headless --path . --script res://tests/player_animation_smoke.gd
 التصميم المقترح والملفات المرتبطة به موجودان في **PR #11**، ويمكن مراجعة
 التغييرات قبل اتخاذ قرار الدمج:
 https://github.com/tarekdhimi11-crypto/Zombie-Island-Survival/pull/11
+
+## 5. استكشاف الأخطاء الشائعة
+
+- `Identifier "IslandLayout" not declared`: نفّذ `godot --headless --path . --editor --quit` مرة واحدة (أو استخدم `./run_game.sh`) لإنشاء `global_script_class_cache.cfg`.
+- `No loader found for resource ...mp4`:Godot 4.4 يستخدم `.ogv` (Theora) فقط؛ مُصلّح بربط `.ogv` أولاً.
+- بطء على الهاتف: اختر جودة **Low** من قائمة الإيقاف ⏸ ثم فعّل عدّاد FPS.
+- لبدء القصة: امشِ من السرير إلى الشرفة لتُشغّل حوار الصديق وفيديو السنتين.
