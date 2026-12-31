@@ -36,6 +36,30 @@ static func add_rock(batch: MeshBatch, pos: Vector3, scale: float, seed: float) 
 	batch.add_box(pos + Vector3(scale * 0.25, scale * 0.22, -scale * 0.1), Vector3(scale * 0.8, scale * 0.44, scale * 0.7), tint * 0.85, seed)
 
 
+static func add_bush(batch: MeshBatch, pos: Vector3, scale: float, seed: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(seed * 100000.0) + 17
+	var tones := [Palette.FOLIAGE_PINE, Palette.FOLIAGE_DRY, Palette.FOLIAGE_BROAD]
+	for i in range(4):
+		var offset := Vector3(rng.randf_range(-0.5, 0.5) * scale, rng.randf_range(0.2, 0.55) * scale, rng.randf_range(-0.5, 0.5) * scale)
+		var tone: Color = tones[i % tones.size()]
+		batch.add_cone(pos + offset, rng.randf_range(0.55, 0.95) * scale, rng.randf_range(0.7, 1.15) * scale, tone.darkened(rng.randf_range(0.0, 0.25)), 7, rng.randf_range(0.0, 3.0))
+
+
+static func add_dead_tree(batch: MeshBatch, pos: Vector3, height: float, seed: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(seed * 100000.0) + 91
+	var trunk_h := height * 0.55
+	batch.add_cylinder(pos + Vector3(0, trunk_h * 0.5, 0), 0.20, 0.13, trunk_h, Palette.TRUNK.darkened(0.25), 6)
+	for i in range(5):
+		var angle := rng.randf_range(0.0, TAU)
+		var reach := rng.randf_range(0.8, 1.9)
+		var base_y := trunk_h * rng.randf_range(0.55, 0.95)
+		var tip := pos + Vector3(cos(angle) * reach, base_y + rng.randf_range(0.7, 1.6), sin(angle) * reach)
+		batch.add_cylinder((pos + Vector3(0, base_y, 0) + tip) * 0.5, 0.05, 0.03, pos.distance_to(tip), Palette.TRUNK.darkened(0.3), 5)
+	batch.add_cylinder(pos + Vector3(0, trunk_h + height * 0.1, 0), 0.035, 0.02, height * 0.28, Palette.TRUNK.darkened(0.3), 5)
+
+
 static func add_abandoned_car(batch: MeshBatch, pos: Vector3, rotation: float, rust: float = 0.5) -> void:
 	var body := Palette.METAL.lerp(Palette.METAL_RUST, rust)
 	var glass := Palette.GLASS_DARK

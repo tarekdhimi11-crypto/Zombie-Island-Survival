@@ -587,3 +587,33 @@ Still pending (not claimed): full Telltale-style model/texture rebuild of
 characters/zombies/buildings, per-chapter terrain redesign (natural
 geography rework), replacement hero voice performance, and extended
 cinematic staging for the SUV rescue and boat finale beyond what exists.
+
+## 12. Completed in this step (2026-12-31) — everything else on the list
+
+- **Chapter terrain identity in `IslandTerrain.height_at`:** residential
+  plateau flattening, forest glades + stronger relief, flattened town grid
+  pad, medical hilltop terrace, mountain ridged-noise peaks, coastal
+  village terrace, harbor flat, beach dunes — each zone also scales the
+  fine-detail energy (smooth pads in built zones, rough in the wild). All
+  shaping wavelengths stay >= ~30 m so the 4 m collision mesh stays truthful.
+  The terrain walk test still passes on the new island.
+- **Building detail:** window timber frames/sills/mullions and diagonal
+  barricade boards, soot/weathering patches, drainpipes, AC units, door
+  canopies with posts, rooftop water tanks on tall blocks.
+- **Vegetation:** shrub clusters in forest/mountain, dead trees in forest
+  and mountain, driftwood logs on the beach (all in the always-visible base
+  batch where it matters).
+- **Infected rigs:** torn-cloth patches and wound stains on zombie torsos.
+- **Story cinematics completed:** SUV rescue now brakes in, driver door
+  swings open on its hinge, the friend steps out and faces the hero who
+  turns to him; bridge collapse adds a hero flinch + facing the gap; the
+  child steps closer during the meeting; awakening plays a get-up rise;
+  the finale gathers all three at the pier end, boards the (now real,
+  collidable) escape boat, and sails it out to sea before the closing
+  panels. The harbor boat is a proper scene node in group `escape_boat`.
+- Prototype test scene spawn raised above the reshaped hero-house terrain;
+  touch test now waits for grounded contact before pressing jump.
+
+Remaining by design: the hero voice replacement is generated with a fresh
+young-adult performance and swapped in after owner audition (same five
+`hero_*` WAV slots, no script changes).

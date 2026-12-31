@@ -9,6 +9,8 @@ var _friend: NpcCharacter = null
 var _child: NpcCharacter = null
 var _mother: NpcCharacter = null
 var _suv: Node3D = null
+var _suv_door: Node3D = null
+var _awakening_played := false
 var _ui: Node = null
 var _bridge: Node3D = null
 var _director: Node3D = null
@@ -93,6 +95,12 @@ func refresh_state() -> void:
 
 
 func _configure_for_current_state(show_card: bool = true) -> void:
+	if not _awakening_played and GameState.current_chapter == &"ch01_awakening" and not GameState.get_flag(&"cinematic_two_years_seen"):
+		_awakening_played = true
+		var hero_visual := _hero_visual()
+		if hero_visual != null:
+			# He wakes standing by the bed: rise from the floor to his feet.
+			hero_visual.play_action(&"get_up")
 	if _friend != null:
 		_friend.visible = not GameState.get_flag(&"friend_separated") or GameState.get_flag(&"final_reunion")
 		_friend.set_following(GameState.get_flag(&"cinematic_two_years_seen") and not GameState.get_flag(&"friend_separated"))
@@ -400,6 +408,13 @@ func _trigger_bridge_collapse() -> void:
 		_friend.set_following(false)
 		_friend.visible = false
 		_friend.global_position = Vector3(690.0, IslandLayout.BRIDGE_DECK_ELEVATION, 200.0)
+	var hero_visual := _hero_visual()
+	if hero_visual != null:
+		hero_visual.play_action(&"hit")
+	var to_gap := Vector3(690.0, 0, 200.0) - _player.global_position
+	to_gap.y = 0.0
+	if to_gap.length() > 0.1:
+		_player.rotation.y = atan2(-to_gap.x, -to_gap.z)
 	_ui.show_chapter_card("Separated")
 	_ui.show_toast("The bridge gave way. Find another way to the other side.", 4.0)
 	GameState.set_chapter(&"ch03_alone", get_chapter_title(&"ch03_alone"))
@@ -413,30 +428,64 @@ func _trigger_ambush() -> void:
 	_ui.show_toast("They're closing in!", 3.0)
 	if _director != null and _director.has_method("spawn_horde_around"):
 		_director.spawn_horde_around(_player.global_position, 9, 15.0)
-	get_tree().create_timer(3.5).timeout.connect(_play_rescue_cinematic)
+	get_tree().create_timer(2.8).timeout.connect(_play_rescue_cinematic)
 
 
 func _play_rescue_cinematic() -> void:
 	GameState.is_cinematic = true
 	_rescue_in_progress = true
-	if _suv != null:
-		_suv.visible = true
-		var start := Vector3(960.0, 0.0, 250.0)
-		var end := Vector3(_player.global_position.x + 4.0, 0.0, _player.global_position.z - 2.0)
-		_suv.global_position = Vector3(start.x, IslandTerrain.height_at(start.x, start.z), start.z)
-		_suv.look_at(Vector3(end.x, _suv.global_position.y, end.z))
-		AudioManager.play_sfx(&"suv_engine")
-		var tween := create_tween()
-		tween.tween_property(_suv, "global_position", Vector3(end.x, IslandTerrain.height_at(end.x, end.z), end.z), 1.8)
-		tween.finished.connect(func() -> void:
-			if _friend != null:
-				_friend.visible = true
-				_friend.is_talking = true
-				_friend.global_position = Vector3(end.x - 2.0, IslandTerrain.height_at(end.x - 2.0, end.z), end.z)
-				_friend.look_at_player()
-			_dialogue_context = &"rescue"
-			_ui.start_dialogue(StoryScript.rescue_dialogue())
-		)
+	if _suv == null:
+		_dialogue_context = &"rescue"
+		_ui.start_dialogue(StoryScript.rescue_dialogue())
+		return
+	_suv.visible = true
+	if _suv_door != null:
+		_suv_door.rotation.y = 0.0
+	var start := Vector3(960.0, 0.0, 250.0)
+	var end := Vector3(_player.global_position.x + 4.0, 0.0, _player.global_position.z - 2.0)
+	_suv.global_position = Vector3(start.x, IslandTerrain.height_at(start.x, start.z), start.z)
+	_suv.look_at(Vector3(end.x, _suv.global_position.y, end.z))
+	if _friend != null:
+		_friend.visible = false
+		_friend.global_position = _suv.global_transform * Vector3(-0.45, 0.4, 0.3)
+	AudioManager.play_sfx(&"suv_engine")
+	var drive := create_tween()
+	drive.tween_property(
+		_suv, "global_position",
+		Vector3(end.x, IslandTerrain.height_at(end.x, end.z), end.z), 1.6
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await drive.finished
+	if not is_instance_valid(_suv) or _friend == null:
+		return
+	# The hero turns toward the SUV as it brakes beside him.
+	var to_suv := _suv.global_position - _player.global_position
+	to_suv.y = 0.0
+	if to_suv.length() > 0.1:
+		var target_yaw := atan2(-to_suv.x, -to_suv.z)
+		var current_yaw := _player.rotation.y
+		target_yaw += TAU * round((current_yaw - target_yaw) / TAU)
+		var turn := create_tween()
+		turn.tween_property(_player, "rotation:y", target_yaw, 0.5)
+	# Door swings open; the friend steps out and faces the hero.
+	if _suv_door != null:
+		var door_tw := create_tween()
+		door_tw.tween_property(_suv_door, "rotation:y", -1.85, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_friend.visible = true
+	_friend.is_talking = true
+	var doorway := _suv.global_transform * Vector3(-1.0, 0.0, 0.3)
+	_friend.global_position = Vector3(doorway.x, IslandTerrain.height_at(doorway.x, doorway.z), doorway.z)
+	var exit_point := _suv.global_transform * Vector3(-1.9, 0.0, 0.3)
+	exit_point.y = IslandTerrain.height_at(exit_point.x, exit_point.z)
+	_friend.rig.play_state(&"walk")
+	var exit_tw := create_tween()
+	exit_tw.tween_property(_friend, "global_position", exit_point, 0.75)
+	await exit_tw.finished
+	if not is_instance_valid(_friend):
+		return
+	_friend.rig.play_state(&"idle")
+	_friend.look_at_player()
+	_dialogue_context = &"rescue"
+	_ui.start_dialogue(StoryScript.rescue_dialogue())
 
 
 func _finish_rescue() -> void:
@@ -470,6 +519,14 @@ func _play_meet_mother_child() -> void:
 		_child.visible = true
 		_child.is_talking = true
 		_child.look_at_player()
+	if _child != null and _player != null and is_instance_valid(_child):
+		var to_hero := _player.global_position - _child.global_position
+		to_hero.y = 0.0
+		if to_hero.length() > 1.6:
+			var child_target := _player.global_position - to_hero.normalized() * 1.5
+			child_target.y = IslandTerrain.height_at(child_target.x, child_target.z)
+			var child_tw := create_tween()
+			child_tw.tween_property(_child, "global_position", child_target, 1.1)
 	_dialogue_context = &"meet"
 	_ui.start_dialogue(StoryScript.meet_mother_child())
 	story_event.emit(&"child_met")
@@ -515,7 +572,11 @@ func _trigger_ending() -> void:
 	_ending_shown = true
 	GameState.set_flag(&"boat_departure", true)
 	GameState.is_cinematic = true
-	var ending_panels: Array[Dictionary] = [{
+	_play_boat_departure()
+
+
+func _ending_panels() -> Array[Dictionary]:
+	return [{
 		"caption_en": "The three of them pushed off from the shore, leaving the island behind.",
 		"caption_ar": "دفع الثلاثة القارب بعيداً عن الشاطئ، تاركين الجزيرة خلفهم.",
 		"voice_file_id": "",
@@ -523,7 +584,55 @@ func _trigger_ending() -> void:
 		"tint": Color(0.30, 0.36, 0.38),
 		"panel": "bridge",
 	}]
-	_ui.start_cinematic(ending_panels)
+
+
+## Final staging: the three survivors gather at the pier end, board the
+## escape boat, and depart out to sea before the closing panels play.
+func _play_boat_departure() -> void:
+	var boat := get_tree().get_first_node_in_group("escape_boat") as Node3D
+	if boat == null or not is_instance_valid(boat):
+		_ui.start_cinematic(_ending_panels())
+		return
+	if _child != null:
+		_child.set_following(false)
+	if _friend != null:
+		_friend.set_following(false)
+		_friend.visible = true
+	var pier_deck_y := IslandTerrain.height_at(1380.0, -340.0) + 1.1
+	var boat_deck_y := boat.global_position.y + 1.15
+	var gather := create_tween()
+	gather.set_parallel(true)
+	if _friend != null and is_instance_valid(_friend):
+		gather.tween_property(_friend, "global_position", Vector3(1460.0, pier_deck_y, -341.6), 2.2)
+	if _child != null and is_instance_valid(_child):
+		_child.visible = true
+		gather.tween_property(_child, "global_position", Vector3(1460.0, pier_deck_y, -338.6), 2.4).set_delay(0.35)
+	gather.tween_property(_player, "global_position", Vector3(1461.0, pier_deck_y, -340.2), 2.6).set_delay(0.7)
+	await gather.finished
+	if not is_instance_valid(boat):
+		return
+	var board := create_tween()
+	board.set_parallel(true)
+	board.tween_property(_player, "global_position", Vector3(boat.global_position.x + 0.6, boat_deck_y, boat.global_position.z), 1.1).set_delay(0.5)
+	if _friend != null and is_instance_valid(_friend):
+		board.tween_property(_friend, "global_position", Vector3(boat.global_position.x - 1.9, boat_deck_y, boat.global_position.z - 0.4), 1.1)
+	if _child != null and is_instance_valid(_child):
+		board.tween_property(_child, "global_position", Vector3(boat.global_position.x + 2.3, boat_deck_y, boat.global_position.z + 0.3), 1.1).set_delay(0.25)
+	await board.finished
+	if not is_instance_valid(boat):
+		return
+	var sail := create_tween()
+	sail.set_parallel(true)
+	sail.tween_property(boat, "global_position:x", boat.global_position.x + 75.0, 7.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var riders: Array[Node3D] = [_player]
+	if _friend != null and is_instance_valid(_friend):
+		riders.append(_friend)
+	if _child != null and is_instance_valid(_child):
+		riders.append(_child)
+	for rider in riders:
+		sail.tween_property(rider, "global_position:x", rider.global_position.x + 75.0, 7.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await sail.finished
+	_ui.start_cinematic(_ending_panels())
 
 
 func _make_suv(world: Node) -> Node3D:
@@ -534,6 +643,15 @@ func _make_suv(world: Node) -> Node3D:
 	batch.add_box(Vector3(0, 1.35, -0.3), Vector3(1.8, 0.95, 2.6), Palette.METAL_RUST)
 	var body := Palette.make_batch_node(batch, "SUVGeometry")
 	vehicle.add_child(body)
+	_suv_door = Node3D.new()
+	_suv_door.name = "SUVDoorPivot"
+	_suv_door.position = Vector3(-0.94, 0.55, -0.55)
+	var door_batch := MeshBatch.new()
+	door_batch.add_box(Vector3(0, 0.38, 0.48), Vector3(0.07, 0.9, 0.95), Palette.METAL_RUST.darkened(0.08))
+	door_batch.add_box(Vector3(-0.02, 0.64, 0.48), Vector3(0.05, 0.34, 0.7), Palette.GLASS_DARK)
+	door_batch.add_box(Vector3(-0.05, 0.25, 0.85), Vector3(0.06, 0.06, 0.18), Palette.METAL)
+	_suv_door.add_child(Palette.make_batch_node(door_batch, "SUVDoor"))
+	vehicle.add_child(_suv_door)
 	var collision := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()

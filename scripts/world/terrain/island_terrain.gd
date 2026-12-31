@@ -50,6 +50,44 @@ static func smoothstep(edge0: float, edge1: float, x: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
 
 
+static func _zone_mask(x: float, z: float, cx: float, cz: float, radius: float) -> float:
+	var dx := (x - cx) / radius
+	var dz := (z - cz) / radius
+	return exp(-(dx * dx + dz * dz) * 1.5)
+
+
+## Per-chapter terrain identity: each zone gets its own shaping so the island
+## reads as natural geography (plateaus, glades, ridges, dunes, flats)
+## instead of one rolling heightfield with props on top. All wavelengths stay
+## >= ~30 m so the 4 m collision mesh can represent them faithfully.
+static func _chapter_shaping(base: float, x: float, z: float, zone_id: StringName, land_mask: float) -> float:
+	if land_mask <= 0.05:
+		return base
+	var y := base
+	match zone_id:
+		&"zone_01_residential":
+			y = lerpf(y, 13.0, _zone_mask(x, z, -1100.0, 620.0, 300.0) * 0.35)
+		&"zone_02_forest":
+			y -= _zone_mask(x, z, -600.0, 50.0, 95.0) * 3.0
+			y -= _zone_mask(x, z, -300.0, 320.0, 80.0) * 2.5
+			y += (fbm(x * 0.008 + 3.0, z * 0.008 - 5.0) - 0.5) * 4.0 * _zone_mask(x, z, -440.0, 160.0, 420.0)
+		&"zone_03_town":
+			y = lerpf(y, 22.0, _zone_mask(x, z, 240.0, 360.0, 300.0) * 0.55)
+		&"zone_04_medical":
+			y = lerpf(y, 80.0, _zone_mask(x, z, 280.0, -400.0, 170.0) * 0.5)
+		&"zone_08_mountain":
+			var ridge := 1.0 - absf(fbm(x * 0.006 + 9.0, z * 0.006 - 2.0) - 0.5) * 2.0
+			y += ridge * ridge * 22.0 * _zone_mask(x, z, 420.0, -760.0, 400.0)
+		&"zone_06_coastal_village":
+			y = lerpf(y, 12.0, _zone_mask(x, z, 1160.0, 380.0, 210.0) * 0.45)
+		&"zone_07_harbor":
+			y = lerpf(y, 5.0, _zone_mask(x, z, 1320.0, -340.0, 280.0) * 0.6)
+		&"zone_09_beach":
+			if y < 9.0:
+				y += sin(x * 0.045 + z * 0.021) * 1.1 * (1.0 - clampf(y / 9.0, 0.0, 1.0))
+	return y
+
+
 static func _gaussian_bump(x: float, z: float, cx: float, cz: float, radius: float, height: float) -> float:
 	var dx := (x - cx) / radius
 	var dz := (z - cz) / radius
@@ -91,8 +129,25 @@ static func height_at(x: float, z: float) -> float:
 	var road_dist: float = road_info["distance"]
 	var road_width: float = road_info["width"]
 	var road_blend := 1.0 - smoothstep(road_width * 0.5, road_width * 0.5 + 14.0, road_dist)
-	var detail := (value_noise(x * 0.016 + 4.3, z * 0.016 - 2.1) - 0.5) * 5.0
+	# Per-zone detail energy: flat pads in built zones, rough ground in the wild.
+	var zone_id := IslandLayout.zone_at(Vector2(x, z))
+	var detail_scale := 1.0
+	match zone_id:
+		&"zone_03_town":
+			detail_scale = 0.25
+		&"zone_07_harbor":
+			detail_scale = 0.15
+		&"zone_01_residential":
+			detail_scale = 0.5
+		&"zone_04_medical":
+			detail_scale = 0.6
+		&"zone_08_mountain":
+			detail_scale = 0.7
+		&"zone_02_forest":
+			detail_scale = 1.6
+	var detail := (value_noise(x * 0.016 + 4.3, z * 0.016 - 2.1) - 0.5) * 5.0 * detail_scale
 	base += detail * (1.0 - 0.8 * road_blend) * land_mask
+	base = _chapter_shaping(base, x, z, zone_id, land_mask)
 
 	# Gorge carved north-south near X=760, with bridge embankments at Z=200.
 	var gorge_z_mask := smoothstep(-140.0, 40.0, z) * (1.0 - smoothstep(420.0, 560.0, z))

@@ -86,6 +86,12 @@ func _build_rig() -> void:
 	_part(_torso, "BodyMesh", func(b: MeshBatch) -> void:
 		b.add_box(Vector3(0, 0.14, 0), Vector3(0.50, 0.72, 0.28), a.jacket)
 		b.add_box(Vector3(0, 0.16, -0.15), Vector3(0.34, 0.58, 0.03), a.jacket_accent)
+		if a.hair_style == &"ragged":
+			# Torn clothing and old wound stains for the infected.
+			b.add_box(Vector3(-0.14, 0.18, -0.17), Vector3(0.16, 0.22, 0.02), Color(0.16, 0.10, 0.08))
+			b.add_box(Vector3(0.17, 0.02, -0.17), Vector3(0.12, 0.30, 0.02), Color(0.22, 0.09, 0.08))
+			b.add_box(Vector3(0.05, -0.12, -0.17), Vector3(0.20, 0.10, 0.02), Color(0.13, 0.11, 0.09))
+			b.add_box(Vector3(-0.28, 0.30, -0.05), Vector3(0.05, 0.26, 0.18), Color(0.15, 0.11, 0.09))
 		b.add_box(Vector3(0, -0.24, 0), Vector3(0.48, 0.10, 0.28), Palette.WOOD_DARK)
 		b.add_box(Vector3(0, 0.46, -0.10), Vector3(0.30, 0.10, 0.10), a.jacket_accent)
 		b.add_box(Vector3(-0.16, 0.30, -0.155), Vector3(0.13, 0.14, 0.02), a.jacket_accent)

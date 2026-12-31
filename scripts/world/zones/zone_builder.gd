@@ -180,6 +180,16 @@ static func _build_forest(
 			PropFactory.add_pine(target, pos.call(wx, wz), h, rng.randf())
 		else:
 			PropFactory.add_broadleaf(target, pos.call(wx, wz), h, rng.randf())
+	for i in range(110):
+		var wx := rng.randf_range(rect.position.x + 8.0, rect.end.x - 8.0)
+		var wz := rng.randf_range(rect.position.y + 8.0, rect.end.y - 8.0)
+		if float(IslandLayout.nearest_road(Vector2(wx, wz))["distance"]) < float(IslandLayout.nearest_road(Vector2(wx, wz))["width"]) * 0.5 + 2.0:
+			continue
+		PropFactory.add_bush(batch, pos.call(wx, wz), rng.randf_range(0.8, 1.9), rng.randf())
+	for i in range(10):
+		var wx := rng.randf_range(rect.position.x + 12.0, rect.end.x - 12.0)
+		var wz := rng.randf_range(rect.position.y + 12.0, rect.end.y - 12.0)
+		PropFactory.add_dead_tree(batch, pos.call(wx, wz), rng.randf_range(6.0, 10.0), rng.randf())
 	for i in range(40):
 		var wx := rng.randf_range(rect.position.x + 10.0, rect.end.x - 10.0)
 		var wz := rng.randf_range(rect.position.y + 10.0, rect.end.y - 10.0)
@@ -384,11 +394,25 @@ static func _build_harbor(
 	pier_body.rotation.y = atan2(-Vector2.RIGHT.x, -Vector2.RIGHT.y)
 	pier_body.position = Vector3(pier_start.x + 45.0, pier_start.y + 1.0 - 0.05, pier_start.z)
 	root.add_child(pier_body)
-	PropFactory.add_boat(
-		batch,
-		Vector3(pier_start.x + 88.0, maxf(IslandLayout.SEA_LEVEL + 0.25, pier_start.y - 0.5), pier_start.z - 4.0),
-		PI * 0.5
+	var boat_batch := MeshBatch.new()
+	PropFactory.add_boat(boat_batch, Vector3.ZERO, PI * 0.5)
+	var escape_boat := Palette.make_batch_node(boat_batch, "EscapeBoat")
+	escape_boat.position = Vector3(
+		pier_start.x + 88.0,
+		maxf(IslandLayout.SEA_LEVEL + 0.25, pier_start.y - 0.5),
+		pier_start.z - 4.0
 	)
+	var boat_body := StaticBody3D.new()
+	boat_body.name = "BoatDeckCollision"
+	var boat_shape := CollisionShape3D.new()
+	var boat_box := BoxShape3D.new()
+	boat_box.size = Vector3(6.2, 0.3, 2.2)
+	boat_shape.shape = boat_box
+	boat_shape.position = Vector3(0, 0.95, 0)
+	boat_body.add_child(boat_shape)
+	escape_boat.add_child(boat_body)
+	escape_boat.add_to_group("escape_boat")
+	root.add_child(escape_boat)
 	_add_pickup(root, pos.call(1180.0, -310.0), &"ammo_rifle", 20)
 	var reunion := StoryTrigger.new()
 	reunion.trigger_id = &"harbor_arrival"
@@ -419,6 +443,11 @@ static func _build_mountain(
 		if IslandLayout.nearest_road(Vector2(wx, wz))["distance"] < 6.0:
 			continue
 		PropFactory.add_pine(batch if i % 2 == 0 else detail, pos.call(wx, wz), rng.randf_range(8.0, 13.0), rng.randf())
+	for i in range(16):
+		var wx := rng.randf_range(rect.position.x + 12.0, rect.end.x - 12.0)
+		var wz := rng.randf_range(rect.position.y + 12.0, rect.end.y - 12.0)
+		PropFactory.add_dead_tree(batch, pos.call(wx, wz), rng.randf_range(5.0, 9.0), rng.randf())
+		PropFactory.add_bush(batch, pos.call(wx + rng.randf_range(-3.0, 3.0), wz + rng.randf_range(-3.0, 3.0)), rng.randf_range(0.6, 1.2), rng.randf())
 	PropFactory.add_abandoned_car(batch, pos.call(640.0, -640.0), 0.9, 0.9)
 	_add_pickup(root, pos.call(640.0, -634.0), &"medkit", 1)
 
@@ -442,6 +471,12 @@ static func _build_beach(
 		var wx := rng.randf_range(rect.position.x + 20.0, rect.end.x - 20.0)
 		var wz := rng.randf_range(rect.position.y + 20.0, rect.end.y - 20.0)
 		PropFactory.add_debris(detail, pos.call(wx, wz), rng.randf())
+	for i in range(9):
+		var wx := rng.randf_range(rect.position.x + 20.0, rect.end.x - 20.0)
+		var wz := rng.randf_range(rect.position.y + 20.0, rect.end.y - 20.0)
+		if IslandTerrain.height_at(wx, wz) < 0.4:
+			continue
+		batch.add_box(pos.call(wx, wz, 0.18), Vector3(3.2, 0.3, 0.35), Palette.WOOD_WEATHERED, rng.randf_range(0.0, PI))
 	PropFactory.add_boat(batch, pos.call(-1240.0, -740.0), 0.4)
 	_add_pickup(root, pos.call(-1100.0, -700.0), &"food", 1)
 

@@ -129,6 +129,11 @@ func _run() -> void:
 		quit(1)
 		return
 
+	# Wait until the player is actually grounded (spawn drop varies with terrain).
+	var grounded_wait := 0.0
+	while not player.is_on_floor() and grounded_wait < 3.0:
+		await create_timer(0.05).timeout
+		grounded_wait += 0.05
 	var jump_button: Button = controls_root.get_node("Jump")
 	_send_button_touch(jump_button, 8, true, jump_button.get_global_rect().get_center())
 	await create_timer(0.05).timeout

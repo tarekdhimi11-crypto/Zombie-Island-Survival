@@ -75,6 +75,21 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 	# Ground floor windows.
 	_add_window_row(batch, width, 1.85, front_z - 0.16, 2, DOOR_WIDTH + 0.6)
 
+	# Weathering and services: soot patches, drainpipe, AC unit, door canopy,
+	# and a rooftop water tank on taller blocks.
+	batch.add_box(Vector3(width * 0.28, total_height * 0.45, front_z - 0.15), Vector3(1.4, 2.0, 0.06), wall_color.darkened(0.45))
+	batch.add_box(Vector3(-width * 0.3, 1.2, front_z - 0.15), Vector3(1.1, 1.4, 0.06), wall_color.darkened(0.35))
+	batch.add_box(Vector3(width * 0.31, total_height * 0.7, depth * 0.5 + 0.15), Vector3(1.2, 1.6, 0.06), wall_color.darkened(0.4))
+	batch.add_cylinder(Vector3(width * 0.5 - 0.2, total_height * 0.5, front_z - 0.24), 0.07, 0.07, total_height, Palette.METAL_RUST, 6)
+	batch.add_box(Vector3(-width * 0.32, FLOOR_HEIGHT * 0.5 + 1.1, front_z - 0.32), Vector3(0.9, 0.6, 0.35), Palette.METAL)
+	if enterable:
+		batch.add_box(Vector3(0, DOOR_HEIGHT + 0.42, front_z - 0.55), Vector3(DOOR_WIDTH + 1.1, 0.09, 1.1), Palette.WOOD_DARK)
+		batch.add_box(Vector3(-DOOR_WIDTH * 0.5 - 0.3, DOOR_HEIGHT + 0.2, front_z - 0.95), Vector3(0.09, 0.5, 0.09), Palette.WOOD_DARK)
+		batch.add_box(Vector3(DOOR_WIDTH * 0.5 + 0.3, DOOR_HEIGHT + 0.2, front_z - 0.95), Vector3(0.09, 0.5, 0.09), Palette.WOOD_DARK)
+	if floors >= 3:
+		batch.add_cylinder(Vector3(width * 0.25, total_height + 1.05, 0.3), 0.85, 0.85, 1.7, Palette.METAL_RUST, 8)
+		batch.add_cone(Vector3(width * 0.25, total_height + 2.25, 0.3), 1.05, 0.7, Palette.ROOF_SLATE, 8, 0.3)
+
 	# Gable roof and charred trim.
 	batch.add_gable_roof(
 		Vector3(0, 0.2 + total_height, 0),
@@ -192,6 +207,15 @@ static func _add_window_row(
 		if reserved_center_width > 0.0 and absf(x) < reserved_center_width * 0.5 + 0.45:
 			continue
 		batch.add_box(Vector3(x, y, z), Vector3(0.95, 1.05, 0.08), Palette.GLASS_DARK)
+		# Timber frame + sill so windows read as openings, not decals.
+		batch.add_box(Vector3(x, y + 0.58, z), Vector3(1.12, 0.1, 0.12), Palette.WOOD_DARK)
+		batch.add_box(Vector3(x, y - 0.58, z), Vector3(1.12, 0.1, 0.14), Palette.WOOD_DARK)
+		batch.add_box(Vector3(x - 0.53, y, z), Vector3(0.1, 1.24, 0.12), Palette.WOOD_DARK)
+		batch.add_box(Vector3(x + 0.53, y, z), Vector3(0.1, 1.24, 0.12), Palette.WOOD_DARK)
+		batch.add_box(Vector3(x, y, z), Vector3(0.07, 1.05, 0.1), Palette.WOOD_DARK)
+		# Diagonal board across some panes (post-collapse barricading).
+		if IslandTerrain.hash2(x * 1.7 + 5.0, z * 1.3) > 0.62:
+			batch.add_box(Vector3(x, y, z + (0.07 if z < 0.0 else -0.07)), Vector3(1.15, 0.18, 0.05), Palette.WOOD_MID, 0.5)
 		# Crooked boarded shutter for post-collapse wear.
 		if IslandTerrain.hash2(x * 0.7, z) > 0.45:
 			batch.add_box(Vector3(x, y, z + (0.06 if z < 0.0 else -0.06)), Vector3(1.05, 0.16, 0.05), Palette.WOOD_MID, 0.08)
