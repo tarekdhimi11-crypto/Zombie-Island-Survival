@@ -28,7 +28,9 @@ func _run() -> void:
 	var required_animations: Array[StringName] = [
 		&"idle", &"walk", &"run", &"jump", &"crouch",
 		&"aim", &"idle_aim", &"walk_aim", &"run_aim", &"jump_aim", &"crouch_aim",
+		&"sprint", &"sprint_aim",
 		&"shoot", &"reload", &"melee_attack", &"weapon_switch", &"interact",
+		&"pickup", &"land", &"hit", &"death", &"get_up",
 	]
 	for animation_name in required_animations:
 		if not _check(

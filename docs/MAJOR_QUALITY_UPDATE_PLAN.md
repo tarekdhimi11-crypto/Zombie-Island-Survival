@@ -545,3 +545,45 @@ player from 6 m on residential/forest/mountain/beach terrain (lands within
 and mountain slopes, the bridge approach and the beach while sampling every
 physics frame (never below the surface), and lands the player on the pier
 deck. All checks pass; the full pre-existing smoke suite still passes.
+
+## 11. Implemented in this step (2026-12-31)
+
+- **Main menu (new boot scene):** animated code-drawn cinematic backdrop
+  (dusk sky, sun glow, island/bridge silhouettes, sea shimmer, drifting fog),
+  NEW GAME (resets GameState + clears autosave), CONTINUE (loads newest
+  save; position handed to game_root as pending spawn), SETTINGS (shared
+  panel), ambient drone music, fade transitions. Continue disables itself
+  when no save exists.
+- **Settings panel with three dedicated pages** (shared by pause menu and
+  main menu; every control applies live and saves to user://settings.cfg):
+  GRAPHICS — quality preset, resolution scaling override, MSAA off/2x/4x/8x,
+  shadows toggle, effects (fog/weather) toggle, FPS counter, Arabic
+  subtitles, master/music/SFX/voice volumes. SENSITIVITY — camera, aim and
+  a general multiplier (effective values reach touch + player controllers).
+  CUSTOMIZE — global HUD button size/opacity (ratio-based, preserves the
+  per-button editor layout), restore-default-layout, and a button that opens
+  the in-game per-button HUD editor (drag/resize/opacity per button).
+- **Procedural sky + weather:** Environment now uses a ProceduralSkyMaterial
+  driven by the day cycle (dawn/day/dusk colors, fog color sync, sky-sourced
+  ambient). WeatherSystem cycles CLEAR/OVERCAST/FOGGY/RAIN with smoothed
+  sun/fog/ambient factors, a drifting soft cloud layer (generated texture)
+  and GPU rain particles around the player; the Effects setting forces
+  CLEAR. Quality presets still govern base fog density.
+- **Touch HUD layout:** buttons rearranged into a familiar shooter cluster
+  (big FIRE bottom-right, AIM beside it, JUMP/CROUCH/RELOAD/MELEE/INTERACT
+  around it, RUN/HEAL/LIGHT/SWAP on the upper rows) with the existing
+  joystick and camera area; all 11 actions verified present.
+- **Animations:** dedicated sprint + sprint_aim locomotion; land, hit,
+  pickup, death (held pose) and get_up action clips; controller wiring —
+  sprint state while running, land after real falls, hit flinch on damage,
+  death/get_up driven by health through GameState.stats_changed, pickup
+  animation emitted by InteractionSystem on successful Pickup collection.
+  Support-arm posing already pauses during these actions.
+- **Rig detail (NPCs/zombies/child):** brows, mouth and ears on the head;
+  collar, chest pocket and shoulder pads on the torso. The hero prototype
+  already had brows/mouth/stubble/pockets/buttons.
+
+Still pending (not claimed): full Telltale-style model/texture rebuild of
+characters/zombies/buildings, per-chapter terrain redesign (natural
+geography rework), replacement hero voice performance, and extended
+cinematic staging for the SUV rescue and boat finale beyond what exists.

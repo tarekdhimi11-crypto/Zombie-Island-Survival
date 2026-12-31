@@ -87,6 +87,10 @@ func _build_rig() -> void:
 		b.add_box(Vector3(0, 0.14, 0), Vector3(0.50, 0.72, 0.28), a.jacket)
 		b.add_box(Vector3(0, 0.16, -0.15), Vector3(0.34, 0.58, 0.03), a.jacket_accent)
 		b.add_box(Vector3(0, -0.24, 0), Vector3(0.48, 0.10, 0.28), Palette.WOOD_DARK)
+		b.add_box(Vector3(0, 0.46, -0.10), Vector3(0.30, 0.10, 0.10), a.jacket_accent)
+		b.add_box(Vector3(-0.16, 0.30, -0.155), Vector3(0.13, 0.14, 0.02), a.jacket_accent)
+		b.add_box(Vector3(-0.28, 0.44, 0), Vector3(0.14, 0.10, 0.30), a.jacket_accent)
+		b.add_box(Vector3(0.28, 0.44, 0), Vector3(0.14, 0.10, 0.30), a.jacket_accent)
 		if a.accessory == &"backpack":
 			b.add_box(Vector3(0, 0.14, 0.21), Vector3(0.38, 0.50, 0.18), Palette.WOOD_MID)
 		if a.accessory == &"hood":
@@ -133,6 +137,28 @@ func _build_rig() -> void:
 		b.add_box(Vector3.ZERO, Vector3(0.045, 0.038, 0.02), a.eye_color)
 	)
 	_right_eye.position = Vector3(0.075, 0.10, -0.158)
+	_part(_head, "LeftBrow", func(b: MeshBatch) -> void:
+		b.add_box(Vector3.ZERO, Vector3(0.075, 0.022, 0.02), a.hair.darkened(0.35))
+	)
+	_part(_head, "RightBrow", func(b: MeshBatch) -> void:
+		b.add_box(Vector3.ZERO, Vector3(0.075, 0.022, 0.02), a.hair.darkened(0.35))
+	)
+	var left_brow := _head.get_node("LeftBrow") as Node3D
+	if left_brow != null:
+		left_brow.position = Vector3(-0.075, 0.165, -0.152)
+	var right_brow := _head.get_node("RightBrow") as Node3D
+	if right_brow != null:
+		right_brow.position = Vector3(0.075, 0.165, -0.152)
+	_part(_head, "Mouth", func(b: MeshBatch) -> void:
+		b.add_box(Vector3.ZERO, Vector3(0.085, 0.02, 0.018), Color(0.16, 0.10, 0.09))
+	)
+	var mouth := _head.get_node("Mouth") as Node3D
+	if mouth != null:
+		mouth.position = Vector3(0, -0.045, -0.158)
+	_part(_head, "Ears", func(b: MeshBatch) -> void:
+		b.add_box(Vector3(-0.185, 0.02, 0.0), Vector3(0.04, 0.09, 0.07), a.skin)
+		b.add_box(Vector3(0.185, 0.02, 0.0), Vector3(0.04, 0.09, 0.07), a.skin)
+	)
 
 	_left_arm = _make_limb(_torso, "LeftArm", -0.31, 0.38, a.jacket, a.skin)
 	_right_arm = _make_limb(_torso, "RightArm", 0.31, 0.38, a.jacket, a.skin)

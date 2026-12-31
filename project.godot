@@ -5,7 +5,7 @@ config_version=5
 [application]
 
 config/name="Zombie Island Survival"
-run/main_scene="res://scenes/game/game_root.tscn"
+run/main_scene="res://scenes/ui/main_menu.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [autoload]

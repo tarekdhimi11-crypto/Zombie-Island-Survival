@@ -53,15 +53,20 @@ func load_game(slot: int) -> bool:
 		return false
 	_game_state.from_dict(parsed)
 	var pos_data: Array = parsed.get("player_position", [])
-	if pos_data.size() == 3 and _game_state.player_node != null:
-		_game_state.player_node.global_position = Vector3(
-			float(pos_data[0]), float(pos_data[1]), float(pos_data[2])
-		)
-		if _game_state.player_node.has_method("sync_camera"):
-			_game_state.player_node.sync_camera()
 	var yaw := float(parsed.get("player_yaw", 0.0))
-	if _game_state.player_node != null:
-		_game_state.player_node.rotation.y = yaw
+	if pos_data.size() == 3:
+		var saved_pos := Vector3(float(pos_data[0]), float(pos_data[1]), float(pos_data[2]))
+		if _game_state.player_node != null:
+			_game_state.player_node.global_position = saved_pos
+			if _game_state.player_node.has_method("sync_camera"):
+				_game_state.player_node.sync_camera()
+			_game_state.player_node.rotation.y = yaw
+		else:
+			# Loaded from the main menu before the game scene exists: hand the
+			# position to game_root, which applies it on spawn.
+			_game_state.pending_position = saved_pos
+			_game_state.pending_yaw = yaw
+			_game_state.has_pending_position = true
 	return true
 
 

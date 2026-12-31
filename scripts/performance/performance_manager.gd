@@ -32,23 +32,34 @@ var _fps_frames := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# Start on the Low preset on phones (e.g. Mali-G57 / Vivo Y19s class) so
-	# the first launch is light; desktop keeps Medium.
-	set_quality(0 if OS.has_feature("mobile") else 1)
+	# Honour the persisted quality (SettingsManager loads before us and picks
+	# a phone-safe default on first launch).
+	var settings := get_node_or_null("/root/SettingsManager")
+	set_quality(int(settings.quality) if settings != null else 1)
 
 
 func set_quality(value: int) -> void:
 	quality = clampi(value, 0, 2)
 	current = PRESETS[quality]
+	var sm := get_node_or_null("/root/SettingsManager")
 	var world_env := get_tree().get_first_node_in_group("world_environment") as WorldEnvironment
 	if world_env != null and world_env.environment != null:
 		world_env.environment.fog_density = float(current["fog_density"])
+		# Effects master switch disables fog entirely (weather system also
+		# reads effects_enabled for rain/clouds).
+		world_env.environment.fog_enabled = sm == null or bool(sm.effects_enabled)
 	var sun := get_tree().get_first_node_in_group("sun_light") as DirectionalLight3D
 	if sun != null:
 		sun.directional_shadow_max_distance = float(current["shadow_distance"])
+		sun.shadow_enabled = sm == null or bool(sm.shadows_enabled)
 	var viewport := get_tree().root.get_viewport()
 	if viewport != null:
-		viewport.scaling_3d_scale = float(current["resolution_scale"])
+		var scale := float(current["resolution_scale"])
+		if sm != null and float(sm.resolution_scale) > 0.05:
+			scale = float(sm.resolution_scale)
+		viewport.scaling_3d_scale = scale
+		var msaa_levels := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_8X]
+		viewport.msaa_3d = msaa_levels[clampi(int(sm.msaa_level) if sm != null else 0, 0, 3)]
 	quality_changed.emit(quality)
 	_refresh_scalable_nodes()
 

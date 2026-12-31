@@ -13,6 +13,13 @@ var _pause_menu: CanvasLayer
 var _mobile_controls: CanvasLayer
 var _sun: DirectionalLight3D
 var _day_time: float = 0.0
+var _env: Environment = null
+var _sky_material: ProceduralSkyMaterial = null
+
+const SKY_DAY_TOP := Color(0.30, 0.42, 0.58)
+const SKY_DAY_HORIZON := Color(0.68, 0.68, 0.62)
+const SKY_DUSK_TOP := Color(0.13, 0.17, 0.26)
+const SKY_DUSK_HORIZON := Color(0.72, 0.48, 0.32)
 
 
 func _ready() -> void:
@@ -24,6 +31,9 @@ func _ready() -> void:
 	_pause_menu = $PauseMenu
 	_mobile_controls = $MobileControls
 	_sun = $Sun
+	_env = $WorldEnvironment.environment as Environment
+	if _env != null and _env.sky != null:
+		_sky_material = _env.sky.sky_material as ProceduralSkyMaterial
 	_weapons.add_to_group("weapon_system")
 	_interaction.add_to_group("interaction_system")
 	_mobile_controls.add_to_group("touch_controls")
@@ -37,7 +47,14 @@ func _ready() -> void:
 
 	# Place the player at the hero's bed inside the residential house (or at
 	# the saved position when loading a session).
-	if start_at_saved_position and SaveSystem.has_save(SaveSystem.AUTOSAVE_SLOT):
+	if GameState.has_pending_position:
+		# Main-menu CONTINUE loaded a save before this scene existed.
+		_player.global_position = GameState.pending_position
+		_player.rotation.y = GameState.pending_yaw
+		GameState.has_pending_position = false
+		if _player.has_method("sync_camera"):
+			_player.sync_camera()
+	elif start_at_saved_position and SaveSystem.has_save(SaveSystem.AUTOSAVE_SLOT):
 		SaveSystem.load_game(SaveSystem.AUTOSAVE_SLOT)
 	else:
 		var start := IslandLayout.HERO_HOUSE
@@ -63,14 +80,31 @@ func _process(delta: float) -> void:
 	if GameState.is_paused:
 		return
 	# Slow, lightweight day/night lighting cycle without extra dynamic lights.
+	# Sky colors, fog and sun follow the same cycle; the Weather system scales
+	# sun/fog/ambient through its smoothed factors.
 	_day_time = wrapf(_day_time + delta * 0.0018, 0.0, TAU)
 	var elevation := -0.45 - sin(_day_time) * 0.55
 	_sun.rotation = Vector3(elevation, -0.55 + cos(_day_time) * 0.2, 0.0)
 	var dusk := clampf(-sin(_day_time), 0.0, 1.0)
-	_sun.light_energy = lerpf(1.1, 0.45, dusk)
-	var env := $WorldEnvironment.environment as Environment
-	if env != null:
-		env.ambient_light_energy = lerpf(0.78, 0.38, dusk)
+	var dayness := clampf(0.5 + 0.5 * sin(_day_time), 0.0, 1.0)
+	var weather := get_tree().get_first_node_in_group("weather_system")
+	var sun_factor := 1.0
+	var fog_factor := 1.0
+	var ambient_factor := 1.0
+	if weather != null:
+		sun_factor = float(weather.call("get_sun_factor")) if weather.has_method("get_sun_factor") else 1.0
+		fog_factor = float(weather.call("get_fog_factor")) if weather.has_method("get_fog_factor") else 1.0
+		ambient_factor = float(weather.call("get_ambient_factor")) if weather.has_method("get_ambient_factor") else 1.0
+	_sun.light_energy = lerpf(1.1, 0.45, dusk) * sun_factor
+	if _env != null:
+		_env.ambient_light_energy = lerpf(0.78, 0.38, dusk) * ambient_factor
+		var base_fog := float(PerformanceManager.get_setting("fog_density"))
+		_env.fog_density = base_fog * fog_factor
+		var fog_col := SKY_DUSK_HORIZON.lerp(SKY_DAY_HORIZON, dayness)
+		_env.fog_light_color = fog_col
+	if _sky_material != null:
+		_sky_material.sky_top_color = SKY_DUSK_TOP.lerp(SKY_DAY_TOP, dayness)
+		_sky_material.sky_horizon_color = SKY_DUSK_HORIZON.lerp(SKY_DAY_HORIZON, dayness)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -140,10 +174,15 @@ func _apply_settings() -> void:
 	var controls := _mobile_controls as Node
 	if controls != null and controls.has_method("set_touch_sensitivities"):
 		controls.set_touch_sensitivities(
-			SettingsManager.camera_sensitivity, SettingsManager.aim_sensitivity
+			SettingsManager.effective_camera_sensitivity(),
+			SettingsManager.effective_aim_sensitivity()
 		)
 	var player_ctrl := _player as Node
 	if player_ctrl != null and player_ctrl.has_method("set_touch_sensitivities"):
 		player_ctrl.set_touch_sensitivities(
-			SettingsManager.camera_sensitivity, SettingsManager.aim_sensitivity
+			SettingsManager.effective_camera_sensitivity(),
+			SettingsManager.effective_aim_sensitivity()
 		)
+	# Re-apply graphics toggles (shadows/MSAA/resolution/effects) to the live
+	# sun, environment and viewport now that the world exists.
+	PerformanceManager.set_quality(SettingsManager.quality)

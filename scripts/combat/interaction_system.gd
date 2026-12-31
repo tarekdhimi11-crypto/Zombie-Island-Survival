@@ -62,6 +62,8 @@ func interact() -> bool:
 		return false
 	var target := _current
 	var ok := target.interact(_player)
+	if ok and target is Pickup and _player != null and _player.has_signal("gameplay_action_requested"):
+		_player.emit_signal("gameplay_action_requested", &"pickup")
 	if ok:
 		_set_current(null)
 	return ok

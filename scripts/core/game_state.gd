@@ -46,6 +46,31 @@ var flags: Dictionary = {
 var is_paused: bool = false
 var is_cinematic: bool = false
 var player_node: Node3D = null
+# Set by SaveSystem when a save is loaded before the game scene exists
+# (main-menu CONTINUE). game_root consumes and clears it on spawn.
+var has_pending_position: bool = false
+var pending_position: Vector3 = Vector3.ZERO
+var pending_yaw: float = 0.0
+
+
+## Resets all story/gameplay state for a NEW GAME from the main menu.
+## Does not touch player settings. Autosave is cleared by the caller path
+## (SaveSystem) before the game scene loads.
+func reset_new_game() -> void:
+	current_chapter = &"ch01_awakening"
+	objective = ""
+	health = MAX_HEALTH
+	stamina = MAX_STAMINA
+	inventory = {&"medkit": 1, &"scrap": 0, &"food": 1}
+	ammo = {&"pistol": 24, &"rifle": 0}
+	relationship = {&"friend": 0, &"child": 0}
+	for key in flags.keys():
+		flags[key] = false
+	is_paused = false
+	is_cinematic = false
+	has_pending_position = false
+	stats_changed.emit(health, stamina)
+	inventory_changed.emit(inventory)
 
 
 func set_chapter(chapter_id: StringName, title: String) -> void:

@@ -48,6 +48,8 @@ var _drag_offset := Vector2.ZERO
 var _mouse_dragging := false
 var _applying_sliders := false
 var _last_viewport_size := Vector2.ZERO
+var _global_scale := 1.0
+var _global_opacity := 1.0
 
 var is_customizing: bool = false
 
@@ -59,6 +61,24 @@ func _ready() -> void:
 	_register_controls()
 	_last_viewport_size = controls_root.size
 	_load_settings()
+	# Global HUD multipliers from the Settings CUSTOMIZE page (persisted in
+	# SettingsManager, so they also apply before this scene exists). Saved
+	# per-button sizes were stored with the old global factor applied, so
+	# normalize them back to base sizes first, then apply the current factor.
+	var sm := get_node_or_null("/root/SettingsManager")
+	if sm != null:
+		var gs := float(sm.hud_global_scale)
+		var go := float(sm.hud_global_opacity)
+		for item_id in _custom_controls.keys():
+			var entry: Dictionary = _custom_controls[item_id]
+			var control: Control = entry["control"]
+			if gs > 0.01:
+				control.size = control.size / gs
+			if go > 0.01:
+				control.modulate.a = clampf(control.modulate.a / go, 0.05, 1.0)
+			entry["_gs"] = gs
+			entry["_go"] = go
+		apply_global_hud(gs, go)
 	_connect_player.call_deferred()
 	joystick.vector_changed.connect(_on_joystick_changed)
 	camera_area.camera_dragged.connect(_on_camera_dragged)
@@ -163,6 +183,8 @@ func _register_control(
 		"default_opacity": 0.82,
 		"default_visible": default_visible,
 		"visible": default_visible,
+		"_gs": 1.0,
+		"_go": 1.0,
 	}
 
 
@@ -384,6 +406,8 @@ func _add_customize_slider(
 func _select_control(item_id: StringName) -> void:
 	if not _custom_controls.has(item_id):
 		return
+	if _selected_label == null or _position_x_slider == null:
+		return  # Customize panel not built yet (early apply_global_hud call).
 	_selected_id = item_id
 	var entry: Dictionary = _custom_controls[item_id]
 	var control: Control = entry["control"]
@@ -487,6 +511,52 @@ func _set_control_visibility(visible_value: bool, item_id: StringName) -> void:
 	_save_settings()
 
 
+## Applies the Settings CUSTOMIZE page multipliers to every registered
+## touch control (size relative to its default, opacity relative to 0.82).
+## Safe to call before ready: values are stored and applied in _ready.
+func apply_global_hud(scale_factor: float, opacity_factor: float) -> void:
+	_global_scale = clampf(scale_factor, 0.6, 1.5)
+	_global_opacity = clampf(opacity_factor, 0.2, 1.0)
+	if not is_node_ready() or controls_root == null:
+		return
+	for item_id in _custom_controls.keys():
+		var entry: Dictionary = _custom_controls[item_id]
+		var control: Control = entry["control"]
+		# Ratio-based: adjust from the factor previously applied to this
+		# control, so per-button editor sizes/opacities are preserved.
+		var prev_scale := clampf(float(entry.get("_gs", 1.0)), 0.1, 3.0)
+		var prev_opacity := clampf(float(entry.get("_go", 1.0)), 0.05, 2.0)
+		control.size = control.size * (_global_scale / prev_scale)
+		var target_alpha := clampf(control.modulate.a * (_global_opacity / prev_opacity), 0.05, 1.0)
+		if control.has_method("set_touch_opacity"):
+			control.set_touch_opacity(target_alpha)
+		else:
+			control.modulate.a = target_alpha
+		entry["_gs"] = _global_scale
+		entry["_go"] = _global_opacity
+		if item_id == &"move":
+			joystick.joystick_radius = control.size.x * 0.48
+	_apply_all_positions()
+	if _custom_controls.has(_selected_id):
+		_select_control(_selected_id)
+
+
+## Opens/closes the per-button HUD layout editor (used by Settings).
+func toggle_hud_editor() -> void:
+	_toggle_customize()
+
+
+## Restores the default HUD layout and clears global multipliers.
+func reset_all_layout() -> void:
+	_reset_all_controls()
+	apply_global_hud(1.0, 1.0)
+
+
+## True when the touch controls exist in the current scene (gameplay).
+func is_active_in_scene() -> bool:
+	return is_node_ready() and visible
+
+
 func _reset_selected_control() -> void:
 	_reset_control(_selected_id)
 
@@ -506,6 +576,8 @@ func _reset_control(item_id: StringName) -> void:
 		control.modulate.a = entry["default_opacity"]
 	if item_id == &"move":
 		joystick.joystick_radius = control.size.x * 0.48
+	entry["_gs"] = 1.0
+	entry["_go"] = 1.0
 	_load_settings_visibility(item_id)
 	_select_control(item_id)
 	_update_row_visibility(item_id)
@@ -531,6 +603,8 @@ func _reset_all_controls() -> void:
 		_custom_controls[item_id]["visible"] = entry["default_visible"]
 		if item_id == &"move":
 			joystick.joystick_radius = control.size.x * 0.48
+		entry["_gs"] = 1.0
+		entry["_go"] = 1.0
 	_style_action_buttons()
 	_update_row_visibility_all()
 	_select_control(_selected_id)

@@ -66,7 +66,13 @@ func end_action() -> void:
 	_set_locomotion(&"idle", _aiming)
 
 
+func is_dead_pose() -> bool:
+	return _current_action == &"death"
+
+
 func _on_animation_finished(animation_name: StringName) -> void:
+	if animation_name == &"death":
+		return  # Hold the fallen pose until healed/revived via get_up.
 	if animation_name != _current_action:
 		return
 	_current_action = &""
@@ -260,12 +266,14 @@ func _build_animations() -> void:
 	_add_locomotion(library, &"idle", 1.4, 0.015, 0.02, false, false)
 	_add_locomotion(library, &"walk", 0.8, 0.025, 0.45, true, false)
 	_add_locomotion(library, &"run", 0.55, 0.04, 0.78, true, false)
+	_add_locomotion(library, &"sprint", 0.42, 0.055, 1.02, true, false)
 	_add_locomotion(library, &"jump", 0.7, 0.03, 0.2, false, false, true)
 	_add_locomotion(library, &"crouch", 0.8, 0.0, 0.13, true, true)
 	_add_locomotion(library, &"aim", 1.4, 0.012, 0.015, false, false, false, true)
 	_add_locomotion(library, &"idle_aim", 1.4, 0.012, 0.015, false, false, false, true)
 	_add_locomotion(library, &"walk_aim", 0.8, 0.02, 0.38, true, false, false, true)
 	_add_locomotion(library, &"run_aim", 0.55, 0.035, 0.65, true, false, false, true)
+	_add_locomotion(library, &"sprint_aim", 0.42, 0.045, 0.88, true, false, false, true)
 	_add_locomotion(library, &"jump_aim", 0.7, 0.025, 0.18, false, false, true, true)
 	_add_locomotion(library, &"crouch_aim", 0.8, 0.0, 0.1, true, true, false, true)
 
@@ -322,6 +330,100 @@ func _build_animations() -> void:
 		])
 	])
 
+	_add_action(library, &"land", 0.38, [
+		_track("Rig/Torso:position", [
+			[0.0, Vector3(0, 1.0, 0.02)], [0.14, Vector3(0, 0.9, 0.05)], [0.38, Vector3(0, 1.04, -0.04)]
+		]),
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3(0.1, 0, 0)], [0.14, Vector3(0.22, 0, 0)], [0.38, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/LeftLeg:rotation", [
+			[0.0, Vector3(-0.25, 0, 0.04)], [0.14, Vector3(0.42, 0, 0.06)], [0.38, Vector3(0.05, 0, -0.02)]
+		]),
+		_track("Rig/RightLeg:rotation", [
+			[0.0, Vector3(0.22, 0, -0.04)], [0.14, Vector3(-0.38, 0, -0.06)], [0.38, Vector3(-0.05, 0, 0.02)]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(0.25, 0, -0.1)], [0.16, Vector3(0.45, 0, -0.22)], [0.38, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/LeftArm:rotation", [
+			[0.0, Vector3(0.25, 0, 0.1)], [0.16, Vector3(0.45, 0, 0.22)], [0.38, Vector3(0.035, 0, -0.02)]
+		])
+	])
+	_add_action(library, &"hit", 0.32, [
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.09, Vector3(-0.2, 0.12, 0.05)], [0.32, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/Head:rotation", [
+			[0.0, Vector3.ZERO], [0.09, Vector3(-0.3, 0.2, 0)], [0.32, Vector3.ZERO]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.1, Vector3(-0.55, 0, -0.5)], [0.32, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/LeftArm:rotation", [
+			[0.0, Vector3(0.035, 0, -0.02)], [0.1, Vector3(-0.5, 0, 0.45)], [0.32, Vector3(0.035, 0, -0.02)]
+		])
+	])
+	_add_action(library, &"pickup", 0.72, [
+		_track("Rig/Torso:position", [
+			[0.0, Vector3(0, 1.04, -0.04)], [0.3, Vector3(0, 0.94, 0.1)], [0.5, Vector3(0, 0.94, 0.1)], [0.72, Vector3(0, 1.04, -0.04)]
+		]),
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.3, Vector3(0.52, 0, 0)], [0.5, Vector3(0.52, 0, 0)], [0.72, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.3, Vector3(-0.95, 0, -0.08)], [0.5, Vector3(-0.95, 0, -0.08)], [0.72, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/Head:rotation", [
+			[0.0, Vector3.ZERO], [0.3, Vector3(0.25, 0, 0)], [0.72, Vector3.ZERO]
+		])
+	])
+	_add_action(library, &"death", 1.15, [
+		_track("Rig/Torso:position", [
+			[0.0, Vector3(0, 1.04, -0.04)], [0.45, Vector3(0, 0.72, 0.16)], [0.8, Vector3(0, 0.38, 0.3)], [1.15, Vector3(0, 0.36, 0.32)]
+		]),
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.45, Vector3(-0.7, 0.15, 0.1)], [0.8, Vector3(-1.42, 0.2, 0.12)], [1.15, Vector3(-1.48, 0.2, 0.12)]
+		]),
+		_track("Rig/Torso/Head:rotation", [
+			[0.0, Vector3.ZERO], [0.8, Vector3(-0.35, 0.3, 0)], [1.15, Vector3(-0.4, 0.35, 0)]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(0.04, 0, 0)], [0.7, Vector3(-0.4, 0, -1.1)], [1.15, Vector3(-0.45, 0, -1.2)]
+		]),
+		_track("Rig/Torso/LeftArm:rotation", [
+			[0.0, Vector3(0.035, 0, -0.02)], [0.7, Vector3(-0.35, 0, 1.05)], [1.15, Vector3(-0.4, 0, 1.15)]
+		]),
+		_track("Rig/LeftLeg:rotation", [
+			[0.0, Vector3(0.05, 0, -0.02)], [0.8, Vector3(0.12, 0, 0.16)], [1.15, Vector3(0.14, 0, 0.18)]
+		]),
+		_track("Rig/RightLeg:rotation", [
+			[0.0, Vector3(-0.05, 0, 0.02)], [0.8, Vector3(-0.1, 0, -0.14)], [1.15, Vector3(-0.12, 0, -0.16)]
+		])
+	])
+	_add_action(library, &"get_up", 0.95, [
+		_track("Rig/Torso:position", [
+			[0.0, Vector3(0, 0.36, 0.32)], [0.4, Vector3(0, 0.62, 0.18)], [0.95, Vector3(0, 1.04, -0.04)]
+		]),
+		_track("Rig/Torso:rotation", [
+			[0.0, Vector3(-1.48, 0.2, 0.12)], [0.4, Vector3(-0.55, 0.1, 0.05)], [0.95, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/Head:rotation", [
+			[0.0, Vector3(-0.4, 0.35, 0)], [0.95, Vector3.ZERO]
+		]),
+		_track("Rig/Torso/RightArm:rotation", [
+			[0.0, Vector3(-0.45, 0, -1.2)], [0.5, Vector3(-0.7, 0, -0.3)], [0.95, Vector3(0.04, 0, 0)]
+		]),
+		_track("Rig/Torso/LeftArm:rotation", [
+			[0.0, Vector3(-0.4, 0, 1.15)], [0.5, Vector3(-0.3, 0, 0.5)], [0.95, Vector3(0.035, 0, -0.02)]
+		]),
+		_track("Rig/LeftLeg:rotation", [
+			[0.0, Vector3(0.14, 0, 0.18)], [0.45, Vector3(0.55, 0, 0.06)], [0.95, Vector3(0.05, 0, -0.02)]
+		]),
+		_track("Rig/RightLeg:rotation", [
+			[0.0, Vector3(-0.12, 0, -0.16)], [0.45, Vector3(-0.3, 0, -0.05)], [0.95, Vector3(-0.05, 0, 0.02)]
+		])
+	])
 	_add_action(library, &"hug", 0.95, [
 		_track("Rig/Torso:position", [
 			[0.0, Vector3(0, 1.06, 0)], [0.35, Vector3(0, 1.01, -0.09)], [0.7, Vector3(0, 1.03, -0.07)], [0.95, Vector3(0, 1.06, 0)]

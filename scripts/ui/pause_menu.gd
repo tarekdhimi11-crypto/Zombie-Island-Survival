@@ -7,10 +7,8 @@ signal load_requested(slot: int)
 var _panel: PanelContainer
 var _status: Label
 var _slots: VBoxContainer
-var _quality: OptionButton
-var _master: HSlider
-var _fps: CheckButton
-var _subtitles: CheckButton
+var _settings_panel: PanelContainer
+var _settings_button: Button
 
 
 func _ready() -> void:
@@ -81,49 +79,23 @@ func _build() -> void:
 	settings_title.add_theme_font_size_override("font_size", 18)
 	col.add_child(settings_title)
 
-	var quality_row := HBoxContainer.new()
-	var quality_label := Label.new()
-	quality_label.text = "Graphics"
-	_quality = OptionButton.new()
-	for preset in PerformanceManager.PRESETS:
-		_quality.add_item(String(preset["name"]))
-	_quality.selected = SettingsManager.quality
-	_quality.item_selected.connect(func(idx: int) -> void: SettingsManager.set_quality(idx))
-	quality_row.add_child(quality_label)
-	quality_row.add_child(_quality)
-	col.add_child(quality_row)
+	_settings_button = Button.new()
+	_settings_button.text = "Settings"
+	_settings_button.custom_minimum_size = Vector2(0, 44)
+	_settings_button.pressed.connect(func() -> void: _settings_panel.show_panel())
+	col.add_child(_settings_button)
 
-	var volume_row := HBoxContainer.new()
-	volume_row.add_child(Label.new())
-	_master = HSlider.new()
-	_master.min_value = 0.0
-	_master.max_value = 1.0
-	_master.step = 0.05
-	_master.value = SettingsManager.master_volume
-	_master.value_changed.connect(func(v: float) -> void:
-		SettingsManager.master_volume = v
-		SettingsManager.save_settings()
-	)
-	_master.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	volume_row.add_child(_master)
-	col.add_child(volume_row)
-
-	_fps = CheckButton.new()
-	_fps.text = "Show FPS"
-	_fps.button_pressed = SettingsManager.show_fps
-	_fps.toggled.connect(func(v: bool) -> void:
-		SettingsManager.show_fps = v
-		SettingsManager.save_settings()
-	)
-	col.add_child(_fps)
-	_subtitles = CheckButton.new()
-	_subtitles.text = "Arabic Subtitles"
-	_subtitles.button_pressed = SettingsManager.subtitles_arabic
-	_subtitles.toggled.connect(func(v: bool) -> void:
-		SettingsManager.subtitles_arabic = v
-		SettingsManager.save_settings()
-	)
-	col.add_child(_subtitles)
+	var panel_script := load("res://scripts/ui/settings_panel.gd") as GDScript
+	_settings_panel = panel_script.new() as PanelContainer
+	_settings_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_settings_panel.offset_left = -330
+	_settings_panel.offset_right = 330
+	_settings_panel.offset_top = -300
+	_settings_panel.offset_bottom = 300
+	_settings_panel.visible = false
+	_settings_panel.hud_editor_requested.connect(_on_hud_editor_requested)
+	_settings_panel.closed.connect(func() -> void: _settings_panel.hide_panel())
+	add_child(_settings_panel)
 
 	var quit := Button.new()
 	quit.text = "Quit Game"
@@ -161,8 +133,19 @@ func _refresh_slots() -> void:
 		_slots.add_child(row)
 
 
+func _on_hud_editor_requested() -> void:
+	_settings_panel.hide_panel()
+	hide_menu()
+	resume_requested.emit()
+	var controls := get_tree().get_first_node_in_group("touch_controls")
+	if controls != null and controls.has_method("toggle_hud_editor"):
+		controls.toggle_hud_editor()
+
+
 func show_menu() -> void:
 	_refresh_slots()
+	if _settings_panel != null:
+		_settings_panel.hide_panel()
 	visible = true
 
 

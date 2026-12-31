@@ -24,6 +24,8 @@ signal gameplay_action_requested(action_name: StringName)
 var camera_yaw: float = 0.0
 var camera_pitch: float = -0.16
 var _touch_move_vector := Vector2.ZERO
+var _was_airborne := false
+var _air_time := 0.0
 var _standing_height := 1.8
 var _is_crouching := false
 var _default_camera_fov := 70.0
@@ -42,6 +44,7 @@ func _ready() -> void:
 	add_to_group("player")
 	_default_camera_fov = camera.fov
 	gameplay_action_requested.connect(_on_gameplay_action_requested)
+	GameState.stats_changed.connect(_on_stats_changed)
 	var capsule := collision_shape.shape as CapsuleShape3D
 	if capsule != null:
 		collision_shape.shape = capsule.duplicate()
@@ -88,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		if _touch_move_vector.length_squared() > 0.001
 		else keyboard_vector
 	).limit_length(1.0)
-	if GameState.is_cinematic:
+	if GameState.is_cinematic or GameState.health <= 0.0:
 		input_vector = Vector2.ZERO
 	var move_direction := _get_move_direction(input_vector)
 
@@ -111,13 +114,24 @@ func _physics_process(delta: float) -> void:
 	velocity.x = move_direction.x * current_speed
 	velocity.z = move_direction.z * current_speed
 	move_and_slide()
+	# Landing reaction after a real fall (not a step down).
+	if _was_airborne and is_on_floor():
+		if _air_time > 0.22:
+			character.play_action(&"land")
+		_air_time = 0.0
+	elif not is_on_floor():
+		_air_time += delta
+	_was_airborne = not is_on_floor()
 	var movement_state: StringName = &"idle"
 	if _is_crouching:
 		movement_state = &"crouch"
 	elif not is_on_floor():
 		movement_state = &"jump"
 	elif input_vector.length_squared() > 0.01:
-		movement_state = &"run" if Input.is_action_pressed("run") else &"walk"
+		if Input.is_action_pressed("run"):
+			movement_state = &"sprint"
+		else:
+			movement_state = &"walk"
 	character.set_movement_state(movement_state, Input.is_action_pressed("aim"))
 
 	if move_direction.length_squared() > 0.001:
@@ -171,6 +185,8 @@ func _on_gameplay_action_requested(action_name: StringName) -> void:
 			character.play_action(&"weapon_switch")
 		&"interact":
 			character.play_action(&"interact")
+		&"pickup":
+			character.play_action(&"pickup")
 
 
 func _apply_camera_delta(relative: Vector2, sensitivity: float) -> void:
@@ -200,6 +216,18 @@ func sync_camera() -> void:
 func take_damage(amount: float, _from: Node3D = null) -> void:
 	GameState.apply_damage(amount)
 	AudioManager.play_sfx(&"hurt")
+	if GameState.health > 0.0:
+		character.play_action(&"hit")
+
+
+func _on_stats_changed(new_health: float, _stamina: float) -> void:
+	if new_health <= 0.0:
+		if not character.is_dead_pose():
+			character.end_action()
+			character.play_action(&"death")
+	elif character.is_dead_pose():
+		character.end_action()
+		character.play_action(&"get_up")
 
 
 func _blend(speed: float, delta: float) -> float:
