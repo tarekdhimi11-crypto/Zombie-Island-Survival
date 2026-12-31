@@ -25,7 +25,16 @@ func _ready() -> void:
 	if ACTION_LABELS.has(action_name):
 		tooltip_text = ACTION_LABELS[action_name]
 		set_meta("accessibility_label", ACTION_LABELS[action_name])
-		text = ""
+		# Pictogram-only circles were unidentifiable on phones (users could
+		# not tell RUN from CROUCH); keep the icon, add a short label below.
+		text = ACTION_LABELS[action_name]
+		add_theme_font_size_override("font_size", 13)
+		resized.connect(_update_font_size)
+		call_deferred("_update_font_size")
+
+
+func _update_font_size() -> void:
+	add_theme_font_size_override("font_size", clampi(int(size.x * 0.17), 12, 22))
 
 
 func _draw() -> void:
@@ -33,7 +42,7 @@ func _draw() -> void:
 	if not ACTION_LABELS.has(action_name):
 		return
 	var color := Color(0.9, 0.91, 0.83) if _active_touch_index == -1 else Color(1, 0.76, 0.48)
-	var center := size * 0.5
+	var center := size * 0.5 + Vector2(0, -7)
 	var scale_factor := minf(size.x, size.y) / 76.0
 	var width := 2.6 * scale_factor
 	match action_name:

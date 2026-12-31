@@ -35,8 +35,8 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _check(
-		run_button.text.is_empty() and run_style.corner_radius_top_left >= 48,
-		"Gameplay controls should use icon-only circular buttons."
+		run_button.text == "الركض" and run_style.corner_radius_top_left >= 48,
+		"Gameplay controls should use labelled circular buttons (icon + Arabic label)."
 	):
 		quit(1)
 		return

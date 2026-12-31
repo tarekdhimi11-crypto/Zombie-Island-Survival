@@ -13,6 +13,7 @@ var _objective_label: Label
 var _zone_label: Label
 var _prompt_label: Label
 var _pause_button: Button
+var _weapon_buttons: Dictionary = {}
 var _chapter_label: Label
 
 
@@ -115,6 +116,28 @@ func _build() -> void:
 	_ammo_label.add_theme_color_override("font_color", Color(0.93, 0.84, 0.62))
 	root.add_child(_ammo_label)
 
+	# PUBG-style weapon slots: vertical stack under the pause button.
+	# Tap a slot to equip it; tap the equipped slot to holster (fists).
+	var slots := VBoxContainer.new()
+	slots.name = "WeaponSlots"
+	slots.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	slots.offset_left = -84
+	slots.offset_top = 124
+	slots.offset_right = -14
+	slots.offset_bottom = 330
+	slots.add_theme_constant_override("separation", 8)
+	root.add_child(slots)
+	var slot_labels := {&"fists": "قبضة", &"crowbar": "قضيب", &"pistol": "مسدس", &"rifle": "بندقية"}
+	for weapon_id in [&"fists", &"crowbar", &"pistol", &"rifle"]:
+		var slot := Button.new()
+		slot.text = slot_labels[weapon_id]
+		slot.custom_minimum_size = Vector2(70, 44)
+		slot.focus_mode = Control.FOCUS_NONE
+		slot.add_theme_font_size_override("font_size", 16)
+		slot.pressed.connect(_on_weapon_slot_pressed.bind(weapon_id))
+		slots.add_child(slot)
+		_weapon_buttons[weapon_id] = slot
+
 
 func _make_bar(parent: Control, color: Color, max_value: float) -> ProgressBar:
 	var bar := ProgressBar.new()
@@ -184,6 +207,39 @@ func _on_prompt_changed(text: String) -> void:
 func _on_weapon_changed(weapon_id: StringName) -> void:
 	var weapons := get_tree().get_first_node_in_group("weapon_system")
 	_weapon_label.text = "WEAPON: " + (weapons.current_weapon_label() if weapons != null else String(weapon_id))
+	for wid in _weapon_buttons:
+		var slot := _weapon_buttons[wid] as Button
+		var is_unlocked: bool = weapons != null and wid in weapons.get("unlocked")
+		var is_current: bool = wid == weapon_id
+		slot.disabled = not is_unlocked
+		var bg := StyleBoxFlat.new()
+		bg.set_corner_radius_all(10)
+		bg.set_border_width_all(2)
+		if is_current:
+			bg.bg_color = Color(0.45, 0.33, 0.15, 0.92)
+			bg.border_color = Color(1.0, 0.78, 0.42, 1.0)
+		elif is_unlocked:
+			bg.bg_color = Color(0.08, 0.11, 0.12, 0.82)
+			bg.border_color = Color(0.55, 0.58, 0.55, 0.8)
+		else:
+			bg.bg_color = Color(0.05, 0.06, 0.07, 0.55)
+			bg.border_color = Color(0.35, 0.37, 0.37, 0.5)
+		slot.add_theme_stylebox_override("normal", bg)
+		slot.add_theme_stylebox_override("hover", bg)
+		slot.add_theme_stylebox_override("pressed", bg)
+		slot.add_theme_stylebox_override("disabled", bg)
+		slot.add_theme_color_override("font_color", Color(1.0, 0.85, 0.55) if is_current else Color(0.85, 0.86, 0.80))
+		slot.add_theme_color_override("font_disabled_color", Color(0.45, 0.47, 0.47, 0.7))
+
+
+func _on_weapon_slot_pressed(weapon_id: StringName) -> void:
+	var weapons := get_tree().get_first_node_in_group("weapon_system")
+	if weapons == null:
+		return
+	if weapons.get("current_weapon") == weapon_id:
+		weapons.call("toggle_holster")
+	elif weapon_id in weapons.get("unlocked"):
+		weapons.call("switch_to", weapon_id)
 
 
 func _on_ammo_changed(_weapon_id: StringName, magazine: int, reserve: int) -> void:

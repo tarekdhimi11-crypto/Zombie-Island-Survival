@@ -17,8 +17,8 @@ var _rescue_timer: float = 0.0
 var _env: Environment = null
 var _sky_material: ProceduralSkyMaterial = null
 
-const SKY_DAY_TOP := Color(0.30, 0.42, 0.58)
-const SKY_DAY_HORIZON := Color(0.68, 0.68, 0.62)
+const SKY_DAY_TOP := Color(0.35, 0.52, 0.72)
+const SKY_DAY_HORIZON := Color(0.80, 0.75, 0.64)
 const SKY_DUSK_TOP := Color(0.13, 0.17, 0.26)
 const SKY_DUSK_HORIZON := Color(0.72, 0.48, 0.32)
 
@@ -38,6 +38,9 @@ func _ready() -> void:
 	_weapons.add_to_group("weapon_system")
 	_interaction.add_to_group("interaction_system")
 	_mobile_controls.add_to_group("touch_controls")
+	var guide := preload("res://scripts/ui/objective_guide.gd").new() as Node3D
+	guide.name = "ObjectiveGuide"
+	add_child(guide)
 
 	_player.gameplay_action_requested.connect(_on_gameplay_action)
 	_hud.pause_requested.connect(toggle_pause)

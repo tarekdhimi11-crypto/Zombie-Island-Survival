@@ -90,12 +90,17 @@ static func build(parent: Node3D, world_pos: Vector3, cfg: Dictionary) -> Dictio
 		batch.add_cylinder(Vector3(width * 0.25, total_height + 1.05, 0.3), 0.85, 0.85, 1.7, Palette.METAL_RUST, 8)
 		batch.add_cone(Vector3(width * 0.25, total_height + 2.25, 0.3), 1.05, 0.7, Palette.ROOF_SLATE, 8, 0.3)
 
-	# Gable roof and charred trim.
-	batch.add_gable_roof(
-		Vector3(0, 0.2 + total_height, 0),
-		width + 0.9, depth + 0.9, 2.1,
-		roof_color, 0.0
-	)
+	# Roof: flat parapet slab for towers, gable prism for houses.
+	if bool(cfg.get("flat_roof", false)):
+		batch.add_box(Vector3(0, 0.2 + total_height + 0.35, 0), Vector3(width + 0.6, 0.7, depth + 0.6), roof_color)
+		batch.add_box(Vector3(width * 0.22, 0.2 + total_height + 1.1, depth * 0.18), Vector3(width * 0.34, 0.8, depth * 0.3), Palette.METAL)
+		batch.add_cylinder(Vector3(-width * 0.28, 0.2 + total_height + 1.6, -depth * 0.2), 0.12, 0.12, 2.4, Palette.METAL_RUST, 6)
+	else:
+		batch.add_gable_roof(
+			Vector3(0, 0.2 + total_height, 0),
+			width + 0.9, depth + 0.9, 2.1,
+			roof_color, 0.0
+		)
 	_add_box_collision(collision, Vector3(0, 0.2 + total_height + 0.2, 0), Vector3(width, 0.4, depth))
 
 	# Weathered porch / balcony with railing (landmark in LANDMARKS.md).

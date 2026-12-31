@@ -235,13 +235,32 @@ func _style_action_buttons() -> void:
 		button.custom_minimum_size = Vector2(48, 48)
 
 
+var _run_button_held := false
+var _joystick_sprint := false
+
+
+func _refresh_run_action() -> void:
+	if _run_button_held or _joystick_sprint:
+		Input.action_press(&"run")
+	else:
+		Input.action_release(&"run")
+
+
 func _on_action_down(action_name: StringName) -> void:
+	if action_name == &"run":
+		_run_button_held = true
+		_refresh_run_action()
+		return
 	Input.action_press(action_name)
 	if HOLD_ACTIONS.has(action_name):
 		gameplay_action_requested.emit(action_name)
 
 
 func _on_action_up(action_name: StringName) -> void:
+	if action_name == &"run":
+		_run_button_held = false
+		_refresh_run_action()
+		return
 	Input.action_release(action_name)
 
 
@@ -253,6 +272,11 @@ func _on_action_tapped(action_name: StringName) -> void:
 func _on_joystick_changed(value: Vector2) -> void:
 	if _player != null and _player.has_method("set_touch_move_vector"):
 		_player.set_touch_move_vector(value)
+	# PUBG-style: pushing the stick to its rim sprints automatically.
+	var sprint_now := value.length() >= 0.92
+	if sprint_now != _joystick_sprint:
+		_joystick_sprint = sprint_now
+		_refresh_run_action()
 
 
 func _on_camera_dragged(delta: Vector2) -> void:
@@ -261,6 +285,8 @@ func _on_camera_dragged(delta: Vector2) -> void:
 
 
 func _release_hold_actions() -> void:
+	_run_button_held = false
+	_joystick_sprint = false
 	for action_name in HOLD_ACTIONS:
 		Input.action_release(action_name)
 	if _player != null and _player.has_method("set_touch_move_vector"):

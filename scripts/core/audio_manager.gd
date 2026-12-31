@@ -103,9 +103,9 @@ func _get_stream(sound_id: StringName) -> AudioStreamWAV:
 		&"cinematic_drone":
 			stream = _make_drone(4.0 if OS.has_feature("mobile") else 8.0, true)
 		&"gunshot":
-			stream = _make_noise_burst(0.22, 0.98, 900.0, 1.0)
+			stream = _make_gunshot(0.28, 1100.0, 130.0)
 		&"rifle_shot":
-			stream = _make_noise_burst(0.28, 0.99, 650.0, 1.0)
+			stream = _make_gunshot(0.38, 700.0, 95.0)
 		&"reload":
 			stream = _make_clicks(0.55, 4, 520.0)
 		&"melee":
@@ -160,6 +160,35 @@ func _encode_samples(stream: AudioStreamWAV, values: PackedFloat32Array) -> void
 	for i in range(values.size()):
 		data.encode_s16(i * 2, clampi(int(values[i] * 30000.0), -32767, 32767))
 	stream.data = data
+
+
+## Gunshot: initial crack transient + low-passed noise body + sine thump,
+## peak-normalised so shots cut through ambience on phone speakers.
+func _make_gunshot(seconds: float, cutoff: float, thump_hz: float) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, false)
+	var values := PackedFloat32Array()
+	values.resize(frames)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345
+	var lp := 0.0
+	var alpha := clampf(cutoff / float(SAMPLE_RATE), 0.02, 0.6)
+	var peak := 0.0
+	for i in range(frames):
+		var t := float(i) / float(SAMPLE_RATE)
+		var noise := rng.randf_range(-1.0, 1.0)
+		lp += alpha * (noise - lp)
+		var env := exp(-t * 26.0)
+		var crack := 1.0 if i < 90 else 0.0
+		var thump := sin(TAU * thump_hz * t) * exp(-t * 16.0) * 0.8
+		var v := lp * env * 1.6 + crack * noise * 0.9 + thump
+		values[i] = v
+		peak = maxf(peak, absf(v))
+	var gain := 0.62 / maxf(peak, 0.001)
+	for i in range(frames):
+		values[i] *= gain
+	_encode_samples(stream, values)
+	return stream
 
 
 func _make_wind(seconds: float, loop: bool) -> AudioStreamWAV:

@@ -108,8 +108,8 @@ func _build_rig() -> void:
 	_head.position = Vector3(0, 0.56, 0)
 	_torso.add_child(_head)
 	_part(_head, "HeadMesh", func(b: MeshBatch) -> void:
-		b.add_box(Vector3(0, 0.08, 0), Vector3(0.32, 0.34, 0.30), a.skin)
-		b.add_box(Vector3(0, 0.25, 0.02), Vector3(0.34, 0.12, 0.32), a.hair)
+		b.add_box(Vector3(0, 0.08, 0), Vector3(0.29, 0.32, 0.27), a.skin)
+		b.add_box(Vector3(0, 0.24, 0.02), Vector3(0.31, 0.11, 0.29), a.hair)
 		b.add_box(Vector3(0, -0.05, -0.16), Vector3(0.06, 0.07, 0.05), a.skin)
 		b.add_box(Vector3(0, -0.115, -0.06), Vector3(0.25, 0.09, 0.24), a.skin.darkened(0.06))
 		if a.stubble:
@@ -166,8 +166,8 @@ func _build_rig() -> void:
 	if mouth != null:
 		mouth.position = Vector3(0, -0.045, -0.158)
 	_part(_head, "Ears", func(b: MeshBatch) -> void:
-		b.add_box(Vector3(-0.185, 0.02, 0.0), Vector3(0.04, 0.09, 0.07), a.skin)
-		b.add_box(Vector3(0.185, 0.02, 0.0), Vector3(0.04, 0.09, 0.07), a.skin)
+		b.add_box(Vector3(-0.165, 0.02, 0.0), Vector3(0.035, 0.08, 0.06), a.skin)
+		b.add_box(Vector3(0.165, 0.02, 0.0), Vector3(0.035, 0.08, 0.06), a.skin)
 	)
 
 	_left_arm = _make_limb(_torso, "LeftArm", -0.31, 0.38, a.jacket, a.skin)
@@ -203,8 +203,8 @@ func _make_limb(parent: Node3D, limb_name: String, x: float, y: float, cloth: Co
 	node.position = Vector3(x, y, 0)
 	parent.add_child(node)
 	_part(node, "LimbMesh", func(b: MeshBatch) -> void:
-		b.add_box(Vector3(0, -0.22, 0), Vector3(0.16, 0.44, 0.16), cloth)
-		b.add_box(Vector3(0, -0.48, -0.02), Vector3(0.15, 0.14, 0.17), end_color)
+		b.add_box(Vector3(0, -0.23, 0), Vector3(0.125, 0.46, 0.125), cloth)
+		b.add_box(Vector3(0, -0.49, -0.04), Vector3(0.115, 0.13, 0.19), end_color)
 	)
 	return node
 

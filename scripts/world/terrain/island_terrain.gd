@@ -4,15 +4,15 @@ extends RefCounted
 ## All systems query height_at(x, z) so props, roads, characters, and AI agree
 ## on ground level without expensive raycasts.
 
-const SEA := Color(0.10, 0.16, 0.19)
-const SAND := Color(0.46, 0.42, 0.33)
-const GRASS_DARK := Color(0.17, 0.22, 0.17)
-const GRASS_MOSS := Color(0.22, 0.27, 0.19)
-const FOREST_FLOOR := Color(0.14, 0.18, 0.14)
-const DIRT := Color(0.29, 0.25, 0.19)
-const ROCK := Color(0.29, 0.30, 0.29)
-const ROCK_DARK := Color(0.18, 0.19, 0.19)
-const SNOW_DUST := Color(0.44, 0.45, 0.43)
+const SEA := Color(0.13, 0.23, 0.27)
+const SAND := Color(0.60, 0.53, 0.40)
+const GRASS_DARK := Color(0.26, 0.38, 0.22)
+const GRASS_MOSS := Color(0.36, 0.47, 0.26)
+const FOREST_FLOOR := Color(0.22, 0.31, 0.21)
+const DIRT := Color(0.42, 0.35, 0.26)
+const ROCK := Color(0.40, 0.40, 0.36)
+const ROCK_DARK := Color(0.25, 0.26, 0.25)
+const SNOW_DUST := Color(0.58, 0.59, 0.56)
 
 
 static func hash2(x: float, y: float) -> float:

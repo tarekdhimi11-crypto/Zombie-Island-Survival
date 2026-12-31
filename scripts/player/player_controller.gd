@@ -8,8 +8,8 @@ signal gameplay_action_requested(action_name: StringName)
 @export_range(0.9, 1.6, 0.05) var crouched_height: float = 1.2
 @export var jump_velocity: float = 4.5
 @export var mouse_sensitivity: float = 0.0025
-@export var camera_smoothing: float = 12.0
-@export var turn_smoothing: float = 12.0
+@export var camera_smoothing: float = 22.0
+@export var turn_smoothing: float = 18.0
 @export_range(40.0, 70.0, 1.0) var aim_camera_fov: float = 52.0
 @export_range(0.001, 0.01, 0.0005) var camera_sensitivity: float = 0.004
 @export_range(0.0005, 0.006, 0.00025) var aim_sensitivity: float = 0.00175
@@ -139,10 +139,13 @@ func _physics_process(delta: float) -> void:
 		var target_yaw := _get_facing_yaw(move_direction)
 		rotation.y = lerp_angle(rotation.y, target_yaw, _blend(turn_smoothing, delta))
 
-	camera_pivot.global_position = camera_pivot.global_position.lerp(
-		global_position + Vector3(0.0, 1.5, 0.0),
-		_blend(camera_smoothing, delta)
-	)
+	var pivot_target := global_position + Vector3(0.0, 1.5, 0.0)
+	if camera_pivot.global_position.distance_to(pivot_target) > 2.5:
+		camera_pivot.global_position = pivot_target
+	else:
+		camera_pivot.global_position = camera_pivot.global_position.lerp(
+			pivot_target, _blend(camera_smoothing, delta)
+		)
 	camera_pivot.global_rotation.y = camera_yaw
 	var target_fov := aim_camera_fov if Input.is_action_pressed("aim") else _default_camera_fov
 	camera.fov = lerpf(camera.fov, target_fov, _blend(camera_smoothing, delta))

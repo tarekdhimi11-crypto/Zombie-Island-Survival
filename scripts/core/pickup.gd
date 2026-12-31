@@ -26,6 +26,9 @@ func _ready() -> void:
 		&"food":
 			display_name = "Canned Food"
 			color = Color(0.45, 0.38, 0.24)
+		&"pistol":
+			display_name = "Pistol"
+			color = Color(0.16, 0.17, 0.19)
 		&"scrap":
 			display_name = "Scrap Metal"
 			color = Palette.METAL_RUST
@@ -34,6 +37,10 @@ func _ready() -> void:
 	prompt_verb = "Pick Up"
 	var batch := MeshBatch.new()
 	batch.add_box(Vector3.ZERO, Vector3(0.42, 0.30, 0.26), color)
+	if item_id == &"pistol":
+		# Slide + grip so the pickup reads as a gun on the floor/table.
+		batch.add_box(Vector3(0, 0.04, -0.05), Vector3(0.09, 0.10, 0.34), color)
+		batch.add_box(Vector3(0, -0.08, 0.10), Vector3(0.09, 0.20, 0.12), Palette.WOOD_DARK)
 	if item_id == &"medkit":
 		batch.add_box(Vector3(0, 0, -0.14), Vector3(0.12, 0.28, 0.04), Color(0.62, 0.16, 0.15))
 		batch.add_box(Vector3(0, 0, -0.14), Vector3(0.28, 0.12, 0.04), Color(0.62, 0.16, 0.15))
@@ -45,7 +52,11 @@ func _ready() -> void:
 func interact(player: Node3D) -> bool:
 	if not super.interact(player):
 		return false
-	if is_ammo:
+	if item_id == &"pistol":
+		var weapons := get_tree().get_first_node_in_group("weapon_system")
+		if weapons != null and weapons.has_method("unlock_weapon"):
+			weapons.call("unlock_weapon", &"pistol", 24)
+	elif is_ammo:
 		GameState.add_ammo(item_id, amount)
 	else:
 		GameState.add_item(item_id, amount)

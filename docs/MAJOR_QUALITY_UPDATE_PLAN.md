@@ -792,3 +792,47 @@ story flow, layout, combat, animation, touch) plus the gameplay bot:
 balcony reached in 1.5 s, dialogue + film/skip complete, walk 5.0 m/s,
 sprint 8.3 m/s, pistol kills (60 -> 0) and melee damages (60 -> 28) in the
 real scene. Temporary probes were deleted before packaging.
+
+## 18. Player-feedback pass: PUBG-style controls, saturation, density (2026-12-31)
+
+Device feedback called the build primitive: blank touch buttons nobody
+could identify, no visible zombies early, no gun until late story, pale
+colours, unreadable roads, no grass, no skyline, no weapon holster, no
+route guidance. Fixes:
+
+- **Controls (PUBG layout).** Action cluster rebuilt to the mobile-shooter
+  arrangement: big FIRE bottom-right, AIM left of it, JUMP above FIRE,
+  CROUCH left of jump, RELOAD/MELEE above, weapon quick-swap top row,
+  INTERACT mid-left. Every button now shows its pictogram AND a short
+  Arabic label (the old icon-only circles rendered as blank discs users
+  could not tell apart — RUN vs CROUCH were indistinguishable). Pushing
+  the joystick to its rim auto-sprints (PUBG-style); the RUN button still
+  works as a hold alternative. Button font scales with button size.
+- **Weapons.** Fists added as a real holster state (`toggle_holster`):
+  SWAP or tapping the equipped HUD slot holsters; tapping again redraws
+  the last weapon. HUD gained a PUBG-style vertical weapon-slot stack
+  (top-right: قبضة/قضيب/مسدس/بندقية, locked slots dimmed). A pistol pickup
+  now sits by the hero's bed so gunplay and its sound exist from minute
+  one; gunshots/rifle rebuilt as crack+body+thump, peak-normalised.
+- **Zombies.** Density raised everywhere (residential 3->7, town 10->14,
+  danger 14->18...), 45% may now shamble on the road surface, and three
+  guaranteed zombies stand ~55 m north of the hero house (visible from
+  the balcony; the 35 m opening safe-ring is unchanged).
+- **World readability.** Terrain/vegetation/asphalt palettes saturated and
+  brightened; roads raised, finer-stepped, with worn centre dashes and
+  pale edge lines; paved streets with centre markings cut through the
+  hero neighbourhood; five 9-15 storey flat-roof towers added to the
+  town downtown (new `flat_roof` building option).
+- **Grass.** Deterministic per-tile tuft scatter in streamed terrain
+  visuals (off-road, off-steep), rebuilt identically on stream-in.
+- **Guidance.** `ObjectiveGuide`: golden pillar + billboard distance
+  label at the current story objective (through-wall, always visible);
+  HUD objective texts translated to Arabic.
+- **Feel.** Camera pivot follow tightened (smoothing 22, snap beyond
+  2.5 m — the old lag made the world swim), turn smoothing 18; rig limbs
+  slimmed and heads slightly reduced (less blocky silhouettes).
+
+Verification: full 8-test suite green (touch test now asserts the Arabic
+RUN label; combat test covers holster/fists damage/redraw), clean boot,
+0 script errors. Temporary probes stayed deleted; ZIP rebuilt from the
+working tree, extraction-verified.

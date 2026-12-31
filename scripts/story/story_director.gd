@@ -121,17 +121,17 @@ func _configure_for_current_state(show_card: bool = true) -> void:
 		if weapons != null and weapons.has_method("unlock_weapon"):
 			weapons.unlock_weapon(&"pistol", 24)
 	if not GameState.get_flag(&"cinematic_two_years_seen"):
-		GameState.set_objective("Speak with your friend on the balcony.")
+		GameState.set_objective("تحدث مع صديقك في الشرفة")
 	elif not GameState.get_flag(&"bridge_collapsed"):
-		GameState.set_objective("Follow your friend toward the bridge.")
+		GameState.set_objective("اتبع صديقك نحو الجسر")
 	elif not GameState.get_flag(&"weapon_gift_received"):
-		GameState.set_objective("Survive the village road and reach shelter.")
+		GameState.set_objective("اعبر طريق القرية واصمد حتى المأوى")
 	elif not GameState.get_flag(&"child_following"):
-		GameState.set_objective("Find the mother and child in the coastal village.")
+		GameState.set_objective("ابحث عن الأم والطفل في القرية الساحلية")
 	elif not GameState.get_flag(&"final_reunion"):
-		GameState.set_objective("Travel north with the child to the harbor.")
+		GameState.set_objective("رافق الطفل شمالاً إلى الميناء")
 	elif not GameState.get_flag(&"boat_departure"):
-		GameState.set_objective("Board the boat at the end of the pier.")
+		GameState.set_objective("اصعد القارب في نهاية الرصيف")
 	if _ui != null and show_card:
 		_ui.show_chapter_card("%s  —  %s" % [
 			String(GameState.current_chapter).replace("ch", "Chapter ").replace("_", " "),
@@ -303,11 +303,11 @@ func _on_dialogue_finished() -> void:
 		&"loss":
 			GameState.set_flag(&"child_following", true)
 			GameState.set_chapter(&"ch05_harbor", get_chapter_title(&"ch05_harbor"))
-			GameState.set_objective("Travel north with the child to the harbor.")
+			GameState.set_objective("رافق الطفل شمالاً إلى الميناء")
 			_ui.show_chapter_card("Together")
 			SaveSystem.autosave()
 		&"reunion":
-			GameState.set_objective("Board the boat at the end of the pier.")
+			GameState.set_objective("اصعد القارب في نهاية الرصيف")
 			_ui.show_toast("The boat is waiting at the end of the pier.")
 			SaveSystem.autosave()
 		_:
@@ -434,7 +434,7 @@ func _on_cinematic_finished() -> void:
 		GameState.set_chapter(&"ch02_the_journey", get_chapter_title(&"ch02_the_journey"))
 		if _friend != null:
 			_friend.set_following(true)
-		GameState.set_objective("Follow your friend toward the bridge.")
+		GameState.set_objective("اتبع صديقك نحو الجسر")
 		_ui.show_chapter_card("The Journey Begins")
 		SaveSystem.autosave()
 	elif GameState.get_flag(&"boat_departure") and not _ending_shown:
@@ -468,7 +468,7 @@ func _trigger_bridge_collapse() -> void:
 	_ui.show_chapter_card("Separated")
 	_ui.show_toast("The bridge gave way. Find another way to the other side.", 4.0)
 	GameState.set_chapter(&"ch03_alone", get_chapter_title(&"ch03_alone"))
-	GameState.set_objective("Cross the coastal village road and survive.")
+	GameState.set_objective("اعبر طريق القرية الساحلية واصمد")
 	story_event.emit(&"bridge_collapsed")
 	SaveSystem.autosave()
 
@@ -543,7 +543,7 @@ func _finish_rescue() -> void:
 	GameState.set_flag(&"friend_rescued", true)
 	GameState.set_flag(&"weapon_gift_received", true)
 	GameState.set_chapter(&"ch04_the_child", get_chapter_title(&"ch04_the_child"))
-	GameState.set_objective("Find the mother and child near the coastal village.")
+	GameState.set_objective("ابحث عن الأم والطفل قرب القرية الساحلية")
 	# Clear the immediate horde so the rescue is decisive.
 	if _director != null:
 		for zombie in _director.get_children():

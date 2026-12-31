@@ -255,6 +255,34 @@ func _build_visual_for(entry: Dictionary, tx: int, tz: int, origin_x: float, ori
 	add_child(visual)
 	entry["visual"] = visual
 
+	# Grass tufts scattered deterministically per tile (identical when the
+	# tile streams out and back in), kept off roads and steep faces.
+	var grass_batch := MeshBatch.new()
+	var grass_rng := RandomNumberGenerator.new()
+	grass_rng.seed = ((tx * 73856093) ^ (tz * 19349663)) & 0x7FFFFFFF
+	var tufts := 0
+	for gi in range(56):
+		var gx := origin_x + grass_rng.randf_range(0.5, TILE_SIZE - 0.5)
+		var gz := origin_z + grass_rng.randf_range(0.5, TILE_SIZE - 0.5)
+		var gy := IslandTerrain.height_at(gx, gz)
+		if gy < 1.6 or gy > 80.0:
+			continue
+		var road_info := IslandLayout.nearest_road(Vector2(gx, gz))
+		if float(road_info["distance"]) < float(road_info["width"]) * 0.5 + 0.7:
+			continue
+		if absf(IslandTerrain.height_at(gx + 0.8, gz) - gy) > 0.45:
+			continue
+		var shade_v := grass_rng.randf_range(0.85, 1.15)
+		var gcol := Color(0.31 * shade_v, 0.48 * shade_v, 0.23 * shade_v)
+		var gh := grass_rng.randf_range(0.35, 0.62)
+		var base := Vector3(gx, gy + gh * 0.5 - 0.03, gz)
+		var grot := grass_rng.randf_range(0.0, PI)
+		grass_batch.add_box(base, Vector3(0.5, gh, 0.05), gcol, grot)
+		grass_batch.add_box(base, Vector3(0.5, gh * 0.82, 0.05), gcol.darkened(0.12), grot + PI * 0.5)
+		tufts += 1
+	if tufts > 0:
+		visual.add_child(Palette.make_batch_node(grass_batch, "Grass"))
+
 
 func _build_tile(tx: int, tz: int, origin_x: float, origin_z: float) -> Dictionary:
 	var body := StaticBody3D.new()

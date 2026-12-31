@@ -22,7 +22,7 @@ func _build_roads() -> void:
 				continue
 			var dir := delta / length
 			var perp := Vector2(-dir.y, dir.x)
-			var steps := maxi(2, int(ceil(length / 8.0)))
+			var steps := maxi(2, int(ceil(length / 5.0)))
 			for s in range(steps):
 				var t0 := float(s) / float(steps)
 				var t1 := float(s + 1) / float(steps)
@@ -34,10 +34,10 @@ func _build_roads() -> void:
 				var r1 := p1 - perp * width
 				var shade := 0.90 + 0.10 * IslandTerrain.value_noise(p0.x * 0.05, p0.y * 0.05)
 				var col := Color(base_color.r * shade, base_color.g * shade, base_color.b * shade)
-				var y_l0 := IslandTerrain.height_at(l0.x, l0.y) + 0.08
-				var y_r0 := IslandTerrain.height_at(r0.x, r0.y) + 0.08
-				var y_l1 := IslandTerrain.height_at(l1.x, l1.y) + 0.08
-				var y_r1 := IslandTerrain.height_at(r1.x, r1.y) + 0.08
+				var y_l0 := IslandTerrain.height_at(l0.x, l0.y) + 0.17
+				var y_r0 := IslandTerrain.height_at(r0.x, r0.y) + 0.17
+				var y_l1 := IslandTerrain.height_at(l1.x, l1.y) + 0.17
+				var y_r1 := IslandTerrain.height_at(r1.x, r1.y) + 0.17
 				batch.add_quad(
 					Vector3(l0.x, y_l0, l0.y),
 					Vector3(l1.x, y_l1, l1.y),
@@ -45,6 +45,38 @@ func _build_roads() -> void:
 					Vector3(r0.x, y_r0, r0.y),
 					col
 				)
+				# Worn centre dashes and pale edge lines so the route reads
+				# clearly from standing height (asphalt alone blended into
+				# the dark grass on mobile screens).
+				if not dirt and s % 2 == 0:
+					var dash_w := 0.16
+					var d_off := perp * dash_w
+					var dash_col := col.lightened(0.55)
+					batch.add_quad(
+						Vector3(p0.x + d_off.x, y_l0 + 0.02, p0.y + d_off.y),
+						Vector3(p1.x + d_off.x, y_l1 + 0.02, p1.y + d_off.y),
+						Vector3(p1.x - d_off.x, y_r1 + 0.02, p1.y - d_off.y),
+						Vector3(p0.x - d_off.x, y_r0 + 0.02, p0.y - d_off.y),
+						dash_col
+					)
+				if not dirt:
+					for edge_side in [-1.0, 1.0]:
+						var edge_in: float = width - 0.28
+						var eo0: Vector2 = p0 + perp * edge_in * edge_side
+						var eo1: Vector2 = p1 + perp * edge_in * edge_side
+						var ei0: Vector2 = p0 + perp * (edge_in - 0.18) * edge_side
+						var ei1: Vector2 = p1 + perp * (edge_in - 0.18) * edge_side
+						var edge_col := col.lightened(0.34)
+						var eq := [
+							Vector3(ei0.x, IslandTerrain.height_at(ei0.x, ei0.y) + 0.19, ei0.y),
+							Vector3(ei1.x, IslandTerrain.height_at(ei1.x, ei1.y) + 0.19, ei1.y),
+							Vector3(eo1.x, IslandTerrain.height_at(eo1.x, eo1.y) + 0.19, eo1.y),
+							Vector3(eo0.x, IslandTerrain.height_at(eo0.x, eo0.y) + 0.19, eo0.y),
+						]
+						if edge_side > 0.0:
+							batch.add_quad(eq[0], eq[1], eq[2], eq[3], edge_col)
+						else:
+							batch.add_quad(eq[0], eq[3], eq[2], eq[1], edge_col)
 				# Weathered shoulder strips.
 				var shoulder := 0.45
 				for side in [-1.0, 1.0]:

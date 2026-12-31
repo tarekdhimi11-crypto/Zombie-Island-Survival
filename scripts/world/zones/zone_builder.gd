@@ -82,6 +82,9 @@ static func _build_residential(
 	bed_batch.add_box(Vector3(-2.4, 0.72, 1.2), Vector3(1.2, 0.18, 1.95), Color(0.30, 0.29, 0.25))
 	bed_batch.add_box(Vector3(-2.4, 0.80, 0.35), Vector3(1.1, 0.16, 0.35), Palette.PLASTER)
 	(hero["root"] as Node3D).add_child(Palette.make_batch_node(bed_batch, "Bed"))
+	# The hero's pistol on the floor by the bed: gunplay (and its sound)
+	# must be available from the first minutes, not only at the late gift.
+	_add_pickup(root, pos.call(-1201.6, 721.4), &"pistol", 1)
 
 	var balcony_trigger := StoryTrigger.new()
 	balcony_trigger.trigger_id = &"reach_balcony"
@@ -138,6 +141,25 @@ static func _build_residential(
 	_add_pickup(root, pos.call(-990.0, 630.0), &"scrap", 2)
 	_add_pickup(root, pos.call(-1090.0, 660.0), &"ammo_pistol", 10)
 
+	# Paved streets through the hero neighbourhood (stepped slabs that
+	# follow the slope, worn centre line) so the blocks read as a city
+	# grid instead of houses scattered on grass.
+	for street in [[-1100.0, 430.0, -1100.0, 830.0], [-1330.0, 625.0, -880.0, 625.0], [-1100.0, 830.0, -900.0, 830.0]]:
+		var sa := Vector2(float(street[0]), float(street[1]))
+		var sb := Vector2(float(street[2]), float(street[3]))
+		var s_delta := sb - sa
+		var s_len := s_delta.length()
+		var s_steps := maxi(2, int(ceil(s_len / 16.0)))
+		for si in range(s_steps):
+			var sp: Vector2 = sa + s_delta * (float(si) / float(s_steps))
+			var spos: Vector3 = pos.call(sp.x, sp.y)
+			var along: float = s_len / float(s_steps)
+			if absf(s_delta.x) > absf(s_delta.y):
+				batch.add_box(spos + Vector3(0, 0.10, 0), Vector3(along + 0.6, 0.20, 7.0), Palette.ASPHALT, 0.0)
+				batch.add_box(spos + Vector3(0, 0.22, 0), Vector3(along * 0.55, 0.06, 0.30), Color(0.62, 0.57, 0.42), 0.0)
+			else:
+				batch.add_box(spos + Vector3(0, 0.10, 0), Vector3(7.0, 0.20, along + 0.6), Palette.ASPHALT, 0.0)
+				batch.add_box(spos + Vector3(0, 0.22, 0), Vector3(0.30, 0.06, along * 0.55), Color(0.62, 0.57, 0.42), 0.0)
 	for i in range(5):
 		var wx := -1270.0 + i * 85.0
 		var wz := 635.0 + sin(float(i) * 1.7) * 40.0
@@ -236,6 +258,26 @@ static func _build_town(
 				"loot_amount": 1 if i == 1 else 2,
 				"loot_ammo": "ammo_pistol" if i in [0, 2, 6] else "",
 				"loot_ammo_amount": 12 if i in [0, 2, 6] else 0,
+			}
+		)
+	# Downtown towers: the town core rises 9-15 storeys above the shops.
+	var towers := [
+		[240.0, 318.0, 15.0, 14.0, 15], [118.0, 332.0, 13.0, 12.0, 11],
+		[368.0, 322.0, 16.0, 13.0, 13], [238.0, 196.0, 14.0, 12.0, 9],
+		[368.0, 452.0, 13.0, 12.0, 10],
+	]
+	for ti in range(towers.size()):
+		var tw: Array = towers[ti]
+		BuildingBuilder.build(
+			root, pos.call(float(tw[0]), float(tw[1])),
+			{
+				"name": "DowntownTower%02d" % ti, "rotation": rng.randf_range(-0.06, 0.06),
+				"width": float(tw[2]), "depth": float(tw[3]), "floors": int(tw[4]),
+				"wall_color": Color(0.30, 0.35, 0.38).lerp(Palette.BRICK, rng.randf_range(0.0, 0.4)),
+				"roof_color": Palette.ROOF_SLATE, "flat_roof": true,
+				"enterable": ti == 0,
+				"loot_item": "medkit" if ti == 0 else "scrap", "loot_amount": 2,
+				"loot_ammo": "ammo_rifle" if ti == 2 else "", "loot_ammo_amount": 10 if ti == 2 else 0,
 			}
 		)
 	# Abandoned gas station landmark (LANDMARKS.md).

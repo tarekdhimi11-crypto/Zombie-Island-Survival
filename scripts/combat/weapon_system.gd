@@ -7,6 +7,7 @@ signal ammo_changed(weapon_id: StringName, magazine: int, reserve: int)
 signal shot_fired(source: Vector3, noise_radius: float)
 
 const WEAPONS := {
+	&"fists": {"label": "Fists", "damage": 14.0, "range": 1.9, "fire_rate": 0.45, "magazine": 0, "melee": true, "noise": 3.0},
 	&"crowbar": {"label": "Crowbar", "damage": 32.0, "range": 2.4, "fire_rate": 0.65, "magazine": 0, "melee": true, "noise": 8.0},
 	&"pistol": {"label": "Pistol", "damage": 28.0, "range": 75.0, "fire_rate": 0.32, "magazine": 12, "melee": false, "noise": 65.0},
 	&"rifle": {"label": "Rifle", "damage": 40.0, "range": 110.0, "fire_rate": 0.14, "magazine": 24, "melee": false, "noise": 95.0},
@@ -14,7 +15,8 @@ const WEAPONS := {
 
 @export var player_path: NodePath
 
-var unlocked: Array[StringName] = [&"crowbar"]
+var unlocked: Array[StringName] = [&"crowbar", &"fists"]
+var _last_weapon: StringName = &"crowbar"
 var current_weapon: StringName = &"crowbar"
 var magazines: Dictionary = {&"pistol": 0, &"rifle": 0}
 var _cooldown: float = 0.0
@@ -60,12 +62,23 @@ func unlock_weapon(weapon_id: StringName, reserve_ammo: int = 24) -> void:
 func switch_to(weapon_id: StringName) -> void:
 	if not unlocked.has(weapon_id) or _reloading > 0.0:
 		return
+	if weapon_id != &"fists":
+		_last_weapon = weapon_id
 	current_weapon = weapon_id
 	if _character != null:
 		_character.play_action(&"weapon_switch")
 	AudioManager.play_sfx(&"reload", 1.4)
 	weapon_changed.emit(current_weapon)
 	_emit_ammo()
+
+
+## Holster the weapon (bare fists) or draw the last held weapon again.
+## PUBG-style: tapping the equipped slot / SWAP on a held weapon holsters it.
+func toggle_holster() -> void:
+	if current_weapon == &"fists":
+		switch_to(_last_weapon)
+	else:
+		switch_to(&"fists")
 
 
 func switch_next() -> void:
@@ -121,11 +134,12 @@ func melee_attack() -> bool:
 		return false
 	if not GameState.spend_stamina(12.0):
 		return false
-	_cooldown = float(WEAPONS[&"crowbar"]["fire_rate"])
+	var spec: Dictionary = WEAPONS[current_weapon]
+	_cooldown = float(spec["fire_rate"])
 	if _character != null:
 		_character.play_action(&"melee_attack")
-	AudioManager.play_sfx(&"melee")
-	_resolve_hits(float(WEAPONS[&"crowbar"]["range"]), float(WEAPONS[&"crowbar"]["damage"]), true)
+	AudioManager.play_sfx(&"melee", 0.8 if current_weapon == &"fists" else 1.0)
+	_resolve_hits(float(spec["range"]), float(spec["damage"]), true)
 	return true
 
 

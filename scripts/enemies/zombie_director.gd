@@ -3,16 +3,16 @@ extends Node3D
 ## Sleeps distant opponents and limits active AI to the mobile performance cap.
 
 const SPAWN_DENSITY := {
-	&"zone_01_residential": 3,
-	&"zone_02_forest": 8,
-	&"zone_03_town": 10,
-	&"zone_04_medical": 7,
-	&"zone_05_bridge": 3,
-	&"zone_06_coastal_village": 5,
-	&"zone_07_harbor": 4,
-	&"zone_08_mountain": 3,
-	&"zone_09_beach": 2,
-	&"zone_10_danger": 14,
+	&"zone_01_residential": 7,
+	&"zone_02_forest": 10,
+	&"zone_03_town": 14,
+	&"zone_04_medical": 9,
+	&"zone_05_bridge": 4,
+	&"zone_06_coastal_village": 7,
+	&"zone_07_harbor": 6,
+	&"zone_08_mountain": 4,
+	&"zone_09_beach": 3,
+	&"zone_10_danger": 18,
 }
 
 @export var awake_distance: float = 115.0
@@ -56,13 +56,22 @@ func _spawn_population() -> void:
 			if IslandLayout.BRIDGE_DECK_RECT.has_point(xz):
 				continue
 			var road := IslandLayout.nearest_road(xz)
-			if float(road["distance"]) < float(road["width"]) * 0.5 + 1.5:
+			# Most stay off the road surface, but many now shamble onto it —
+			# an empty island reads as broken, not atmospheric.
+			if float(road["distance"]) < float(road["width"]) * 0.5 + 1.5 and rng.randf() > 0.45:
 				continue
 			var y := IslandTerrain.height_at(wx, wz)
 			if y < 0.8:
 				continue
 			var zombie := _create_zombie(Vector3(wx, y + 0.05, wz), i + count)
 			_zombies.append(zombie)
+	# Guaranteed early threat: two zombies ~55 m north of the hero house,
+	# visible from the balcony and on the first walk north (the 35 m safe
+	# ring above keeps the opening beat itself safe).
+	for early_pos in [Vector2(-1235.0, 662.0), Vector2(-1162.0, 668.0), Vector2(-1200.0, 650.0)]:
+		var ey := IslandTerrain.height_at(early_pos.x, early_pos.y)
+		if ey > 0.8:
+			_zombies.append(_create_zombie(Vector3(early_pos.x, ey + 0.05, early_pos.y), 77))
 
 
 func _create_zombie(position: Vector3, variant: int) -> Zombie:

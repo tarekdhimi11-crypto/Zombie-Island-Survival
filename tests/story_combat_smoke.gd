@@ -146,6 +146,23 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 
+	# Holster: fists punch + toggle back to the held weapon.
+	weapons.toggle_holster()
+	if not _check(weapons.current_weapon == &"fists", "toggle_holster should unequip to fists."):
+		get_tree().quit(1)
+		return
+	zombie.global_position = player.global_position + Vector3(0.0, 0.0, 1.2)
+	player.rotation.y = PI
+	var hp_before_fist: float = zombie.health
+	await get_tree().create_timer(0.6).timeout
+	if not _check(weapons.melee_attack() and zombie.health < hp_before_fist, "Fists melee should damage at close range."):
+		get_tree().quit(1)
+		return
+	weapons.toggle_holster()
+	if not _check(weapons.current_weapon == &"pistol", "toggle_holster should redraw the last weapon."):
+		get_tree().quit(1)
+		return
+
 	zombie.take_damage(500.0)
 	if not _check(zombie.is_dead and zombie.state == Zombie.State.DEAD, "Lethal damage should kill the zombie."):
 		get_tree().quit(1)
