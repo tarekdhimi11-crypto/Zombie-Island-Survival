@@ -83,12 +83,14 @@ func _physics_process(delta: float) -> void:
 		if _touch_move_vector.length_squared() > 0.001
 		else keyboard_vector
 	).limit_length(1.0)
+	if GameState.is_cinematic:
+		input_vector = Vector2.ZERO
 	var move_direction := _get_move_direction(input_vector)
 
 	_update_crouch()
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif Input.is_action_just_pressed("jump") and not GameState.is_cinematic:
 		velocity.y = jump_velocity
 
 	var current_speed := move_speed
@@ -96,6 +98,8 @@ func _physics_process(delta: float) -> void:
 		current_speed *= crouch_speed_multiplier
 	elif Input.is_action_pressed("run"):
 		current_speed *= run_speed_multiplier
+	if not Input.is_action_pressed("run") and is_on_floor():
+		GameState.regenerate_stamina(delta * 14.0)
 	velocity.x = move_direction.x * current_speed
 	velocity.z = move_direction.z * current_speed
 	move_and_slide()
@@ -177,6 +181,17 @@ func _get_move_direction(input_vector: Vector2) -> Vector3:
 
 func _get_facing_yaw(move_direction: Vector3) -> float:
 	return atan2(-move_direction.x, -move_direction.z)
+
+
+func sync_camera() -> void:
+	camera_pivot.global_position = global_position + Vector3(0.0, 1.5, 0.0)
+	camera_pivot.global_rotation.y = camera_yaw
+	spring_arm.rotation.x = camera_pitch
+
+
+func take_damage(amount: float, _from: Node3D = null) -> void:
+	GameState.apply_damage(amount)
+	AudioManager.play_sfx(&"hurt")
 
 
 func _blend(speed: float, delta: float) -> float:
