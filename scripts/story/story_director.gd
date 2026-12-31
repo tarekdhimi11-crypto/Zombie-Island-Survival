@@ -1,0 +1,437 @@
+extends Node
+## Orchestrates the approved main story (STORY.md / OPENING.md).
+## Autoload: StoryDirector. World entities are resolved via scene groups so
+## this autoload survives zone streaming and save/load.
+
+signal story_event(event_id: StringName)
+
+var _friend: NpcCharacter = null
+var _child: NpcCharacter = null
+var _mother: NpcCharacter = null
+var _suv: Node3D = null
+var _ui: Node = null
+var _bridge: Node3D = null
+var _director: Node3D = null
+var _player: Node3D = null
+var _rescue_in_progress: bool = false
+var _ambush_in_progress: bool = false
+var _check_timer: float = 0.0
+var _ending_shown: bool = false
+var _dialogue_context: StringName = &""
+var _video_layer: CanvasLayer = null
+var _video_finished: bool = false
+
+
+func _ready() -> void:
+	add_to_group("story_director")
+	GameState.flag_changed.connect(_on_story_flag_changed)
+
+
+func _on_story_flag_changed(_flag: StringName, _value: bool) -> void:
+	refresh_state()
+
+
+static func get_chapter_title(chapter: StringName) -> String:
+	return StoryScript.title_for(chapter)
+
+
+## Called by GameRoot once the player and world structures exist.
+func bind_world(player: Node3D, ui: Node, bridge: Node3D, ai_director: Node3D) -> void:
+	_player = player
+	_ui = ui
+	_bridge = bridge
+	_director = ai_director
+	GameState.player_node = player
+	_spawn_cast()
+	if _ui != null:
+		_ui.dialogue_finished.connect(_on_dialogue_finished)
+		_ui.cinematic_finished.connect(_on_cinematic_finished)
+		_ui.choice_selected.connect(_on_choice_selected)
+	GameState.set_chapter(GameState.current_chapter, get_chapter_title(GameState.current_chapter))
+	_configure_for_current_state()
+
+
+func _spawn_cast() -> void:
+	if _friend != null and is_instance_valid(_friend):
+		return
+	var world := get_tree().current_scene
+	if world == null:
+		return
+	_friend = _make_npc(world, "FriendNPC", CharacterAppearance.for_friend(),
+		Vector3(IslandLayout.BALCONY_POS.x, IslandTerrain.height_at(IslandLayout.BALCONY_POS.x, IslandLayout.BALCONY_POS.y) + 0.5, IslandLayout.BALCONY_POS.y))
+	_child = _make_npc(world, "ChildNPC", CharacterAppearance.for_child(),
+		Vector3(IslandLayout.MOTHER_CHILD_HOUSE.x + 4.0, 0.0, IslandLayout.MOTHER_CHILD_HOUSE.y - 3.0))
+	_mother = _make_npc(world, "MotherNPC", CharacterAppearance.for_mother(),
+		Vector3(IslandLayout.MOTHER_CHILD_HOUSE.x + 3.0, 0.0, IslandLayout.MOTHER_CHILD_HOUSE.y - 2.0))
+	_child.visible = false
+	_mother.visible = false
+	_suv = _make_suv(world)
+	_suv.visible = false
+	if _friend != null:
+		_friend.appearance = CharacterAppearance.for_friend()
+		_friend.look_at_player()
+
+
+func _make_npc(world: Node, npc_name: String, appearance: CharacterAppearance, pos: Vector3) -> NpcCharacter:
+	var npc := NpcCharacter.new()
+	npc.name = npc_name
+	npc.appearance = appearance
+	var rig := CharacterRig.new()
+	rig.name = "RigRoot"
+	npc.add_child(rig)
+	world.add_child(npc)
+	npc.global_position = Vector3(pos.x, IslandTerrain.height_at(pos.x, pos.z), pos.z)
+	npc.look_at_player()
+	return npc
+
+
+func refresh_state() -> void:
+	_configure_for_current_state(false)
+
+
+func _configure_for_current_state(show_card: bool = true) -> void:
+	if _friend != null:
+		_friend.visible = not GameState.get_flag(&"friend_separated") or GameState.get_flag(&"final_reunion")
+		_friend.set_following(GameState.get_flag(&"cinematic_two_years_seen") and not GameState.get_flag(&"friend_separated"))
+	if _mother != null:
+		_mother.visible = GameState.get_flag(&"child_met") and not GameState.get_flag(&"mother_deceased")
+		if GameState.get_flag(&"mother_deceased"):
+			_mother.is_dead = true
+	if _child != null:
+		_child.visible = GameState.get_flag(&"child_met") and not GameState.get_flag(&"boat_departure")
+		_child.set_following(GameState.get_flag(&"child_following"))
+	if _bridge != null and _bridge.has_method("trigger_collapse") and GameState.get_flag(&"bridge_collapsed"):
+		_bridge.trigger_collapse()
+	if GameState.get_flag(&"weapon_gift_received"):
+		var weapons := get_tree().get_first_node_in_group("weapon_system")
+		if weapons != null and weapons.has_method("unlock_weapon"):
+			weapons.unlock_weapon(&"pistol", 24)
+	if not GameState.get_flag(&"cinematic_two_years_seen"):
+		GameState.set_objective("Speak with your friend on the balcony.")
+	elif not GameState.get_flag(&"bridge_collapsed"):
+		GameState.set_objective("Follow your friend toward the bridge.")
+	elif not GameState.get_flag(&"weapon_gift_received"):
+		GameState.set_objective("Survive the village road and reach shelter.")
+	elif not GameState.get_flag(&"child_following"):
+		GameState.set_objective("Find the mother and child in the coastal village.")
+	elif not GameState.get_flag(&"final_reunion"):
+		GameState.set_objective("Travel north with the child to the harbor.")
+	elif not GameState.get_flag(&"boat_departure"):
+		GameState.set_objective("Board the boat at the end of the pier.")
+	if _ui != null and show_card:
+		_ui.show_chapter_card("%s  —  %s" % [
+			String(GameState.current_chapter).replace("ch", "Chapter ").replace("_", " "),
+			get_chapter_title(GameState.current_chapter)
+		])
+
+
+func _process(delta: float) -> void:
+	if _player == null or not is_instance_valid(_player) or GameState.is_paused:
+		return
+	_check_timer += delta
+	if _check_timer < 0.3:
+		return
+	_check_timer = 0.0
+	var pos := _player.global_position
+	# Bridge midpoint collapse beat.
+	if not GameState.get_flag(&"bridge_collapsed") and GameState.get_flag(&"cinematic_two_years_seen"):
+		if absf(pos.x - 760.0) < 8.0 and absf(pos.z - 200.0) < 6.0:
+			_trigger_bridge_collapse()
+	# Ambush in the village outskirts after separation.
+	if not GameState.get_flag(&"weapon_gift_received") and not _ambush_in_progress:
+		if Vector2(pos.x - 1120.0, pos.z - 340.0).length() < 22.0:
+			_trigger_ambush()
+	# Final boat departure.
+	if GameState.get_flag(&"final_reunion") and not GameState.get_flag(&"boat_departure"):
+		if pos.x > 1410.0 and absf(pos.z + 340.0) < 14.0:
+			_trigger_ending()
+
+
+func on_story_trigger(trigger_id: StringName) -> void:
+	match trigger_id:
+		&"reach_balcony":
+			if GameState.current_chapter == &"ch01_awakening" and not GameState.get_flag(&"cinematic_two_years_seen"):
+				_play_balcony_beat()
+		&"meet_mother_child":
+			if GameState.current_chapter == &"ch04_the_child" or (
+				GameState.get_flag(&"weapon_gift_received") and not GameState.get_flag(&"child_met")
+			):
+				_play_meet_mother_child()
+		&"harbor_arrival":
+			if GameState.get_flag(&"child_following") and not GameState.get_flag(&"final_reunion"):
+				_play_reunion()
+
+
+func _play_balcony_beat() -> void:
+	if _friend != null:
+		_friend.is_talking = true
+		_friend.look_at_player()
+	_dialogue_context = &"balcony"
+	_ui.start_dialogue(StoryScript.balcony_dialogue())
+
+
+func _on_dialogue_finished() -> void:
+	if _friend != null:
+		_friend.is_talking = false
+	match _dialogue_context:
+		&"balcony":
+			_play_two_years_cinematic()
+		&"rescue":
+			_finish_rescue()
+		&"meet":
+			_on_mother_dialogue_finished()
+		&"loss":
+			GameState.set_flag(&"child_following", true)
+			GameState.set_chapter(&"ch05_harbor", get_chapter_title(&"ch05_harbor"))
+			GameState.set_objective("Travel north with the child to the harbor.")
+			_ui.show_chapter_card("Together")
+			SaveSystem.autosave()
+		&"reunion":
+			GameState.set_objective("Board the boat at the end of the pier.")
+			_ui.show_toast("The boat is waiting at the end of the pier.")
+			SaveSystem.autosave()
+		_:
+			pass
+	_dialogue_context = &""
+
+
+## Separate non-interactive cinematic for the two years (OPENING.md).
+## An AI-generated video placed at res://audio/opening_two_years.ogv (or .mp4)
+## plays here automatically; otherwise the built-in illustrated comic sequence
+## runs so the story is complete offline without external assets.
+func _play_two_years_cinematic() -> void:
+	var video_path := ""
+	# Ogg Theora (.ogv) is built into Godot 4.4-4.8 on every platform. Only try
+	# H.264 .mp4 on builds that actually ship an FFmpeg video decoder.
+	var candidates := ["res://audio/opening_two_years.ogv"]
+	if ClassDB.class_exists("VideoStreamFFmpeg"):
+		candidates.push_front("res://audio/opening_two_years.mp4")
+	for candidate in candidates:
+		if ResourceLoader.exists(candidate):
+			video_path = candidate
+			break
+	var panels := StoryScript.two_years_cinematic()
+	if video_path == "":
+		_ui.start_cinematic(panels)
+		return
+	var stream := load(video_path) as VideoStream
+	if stream == null:
+		_ui.start_cinematic(panels)
+		return
+	GameState.is_cinematic = true
+	_video_finished = false
+	var layer := CanvasLayer.new()
+	layer.layer = 25
+	_video_layer = layer
+	var player := VideoStreamPlayer.new()
+	player.stream = stream
+	player.expand = true
+	player.set_anchors_preset(Control.PRESET_FULL_RECT)
+	player.finished.connect(_finish_two_years_video)
+	layer.add_child(player)
+	var skip := Button.new()
+	skip.text = "SKIP  /  تخطي"
+	skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	skip.offset_left = -210
+	skip.offset_right = -24
+	skip.offset_top = 24
+	skip.offset_bottom = 72
+	skip.mouse_filter = Control.MOUSE_FILTER_STOP
+	skip.add_theme_font_size_override("font_size", 20)
+	skip.pressed.connect(skip_two_years_video)
+	layer.add_child(skip)
+	add_child(layer)
+	_ui.start_video_captions(panels)
+	player.play()
+
+
+func skip_two_years_video() -> void:
+	_finish_two_years_video()
+
+
+func _finish_two_years_video() -> void:
+	if _video_finished:
+		return
+	_video_finished = true
+	if _video_layer != null and is_instance_valid(_video_layer):
+		_video_layer.queue_free()
+	_video_layer = null
+	if _ui != null:
+		_ui.finish_cinematic_overlay()
+	_on_cinematic_finished()
+
+
+func _on_cinematic_finished() -> void:
+	if not GameState.get_flag(&"cinematic_two_years_seen"):
+		GameState.set_flag(&"cinematic_two_years_seen", true)
+		GameState.set_chapter(&"ch02_the_journey", get_chapter_title(&"ch02_the_journey"))
+		if _friend != null:
+			_friend.set_following(true)
+		GameState.set_objective("Follow your friend toward the bridge.")
+		_ui.show_chapter_card("The Journey Begins")
+		SaveSystem.autosave()
+	elif GameState.get_flag(&"boat_departure") and not _ending_shown:
+		_ui.show_chapter_card("The End — You left the island together.")
+
+
+func _on_choice_selected(character: StringName, points: int) -> void:
+	if character != &"" and points != 0:
+		GameState.adjust_relationship(character, points)
+		_ui.show_toast("Bond with %s +%d" % [String(character).capitalize(), points], 2.0)
+
+
+func _trigger_bridge_collapse() -> void:
+	GameState.set_flag(&"bridge_collapsed", true)
+	GameState.set_flag(&"friend_separated", true)
+	if _bridge != null and _bridge.has_method("trigger_collapse"):
+		_bridge.trigger_collapse()
+	# Ensure hero and friend end up on opposite sides of the broken span.
+	_player.global_position = Vector3(838.0, IslandLayout.BRIDGE_DECK_ELEVATION + 0.2, 200.0)
+	if _friend != null:
+		_friend.set_following(false)
+		_friend.visible = false
+		_friend.global_position = Vector3(690.0, IslandLayout.BRIDGE_DECK_ELEVATION, 200.0)
+	_ui.show_chapter_card("Separated")
+	_ui.show_toast("The bridge gave way. Find another way to the other side.", 4.0)
+	GameState.set_chapter(&"ch03_alone", get_chapter_title(&"ch03_alone"))
+	GameState.set_objective("Cross the coastal village road and survive.")
+	story_event.emit(&"bridge_collapsed")
+	SaveSystem.autosave()
+
+
+func _trigger_ambush() -> void:
+	_ambush_in_progress = true
+	_ui.show_toast("They're closing in!", 3.0)
+	if _director != null and _director.has_method("spawn_horde_around"):
+		_director.spawn_horde_around(_player.global_position, 9, 15.0)
+	get_tree().create_timer(3.5).timeout.connect(_play_rescue_cinematic)
+
+
+func _play_rescue_cinematic() -> void:
+	GameState.is_cinematic = true
+	_rescue_in_progress = true
+	if _suv != null:
+		_suv.visible = true
+		var start := Vector3(960.0, 0.0, 250.0)
+		var end := Vector3(_player.global_position.x + 4.0, 0.0, _player.global_position.z - 2.0)
+		_suv.global_position = Vector3(start.x, IslandTerrain.height_at(start.x, start.z), start.z)
+		_suv.look_at(Vector3(end.x, _suv.global_position.y, end.z))
+		AudioManager.play_sfx(&"suv_engine")
+		var tween := create_tween()
+		tween.tween_property(_suv, "global_position", Vector3(end.x, IslandTerrain.height_at(end.x, end.z), end.z), 1.8)
+		tween.finished.connect(func() -> void:
+			if _friend != null:
+				_friend.visible = true
+				_friend.is_talking = true
+				_friend.global_position = Vector3(end.x - 2.0, IslandTerrain.height_at(end.x - 2.0, end.z), end.z)
+				_friend.look_at_player()
+			_dialogue_context = &"rescue"
+			_ui.start_dialogue(StoryScript.rescue_dialogue())
+		)
+
+
+func _finish_rescue() -> void:
+	_rescue_in_progress = false
+	GameState.set_flag(&"friend_rescued", true)
+	GameState.set_flag(&"weapon_gift_received", true)
+	GameState.set_chapter(&"ch04_the_child", get_chapter_title(&"ch04_the_child"))
+	GameState.set_objective("Find the mother and child near the coastal village.")
+	# Clear the immediate horde so the rescue is decisive.
+	if _director != null:
+		for zombie in _director.get_children():
+			if zombie is Zombie and zombie.is_active and zombie.global_position.distance_to(_player.global_position) < 28.0:
+				zombie.take_damage(500.0, _player)
+	if _friend != null:
+		_friend.is_talking = false
+		_friend.visible = false
+		_friend.set_following(false)
+	if _suv != null:
+		_suv.visible = false
+	_ui.show_chapter_card("A Second Chance")
+	SaveSystem.autosave()
+
+
+func _play_meet_mother_child() -> void:
+	GameState.set_flag(&"child_met", true)
+	if _mother != null:
+		_mother.visible = true
+		_mother.is_talking = true
+		_mother.look_at_player()
+	if _child != null:
+		_child.visible = true
+		_child.is_talking = true
+		_child.look_at_player()
+	_dialogue_context = &"meet"
+	_ui.start_dialogue(StoryScript.meet_mother_child())
+	story_event.emit(&"child_met")
+
+
+func _on_mother_dialogue_finished() -> void:
+	if _mother != null:
+		_mother.is_talking = false
+	if _child != null:
+		_child.is_talking = false
+	# The tragedy itself is intentionally not detailed (STORY.md continuity rule).
+	AudioManager.play_sfx(&"zombie_groan")
+	AudioManager.play_sfx(&"gunshot")
+	if _mother != null:
+		_mother.die()
+	if _child != null:
+		_child.rig.play_state(&"scared")
+	_ui.show_toast("Everything happened at once...", 2.5)
+	get_tree().create_timer(2.4).timeout.connect(func() -> void:
+		GameState.set_flag(&"mother_deceased", true)
+		_dialogue_context = &"loss"
+		_ui.start_dialogue(StoryScript.after_mother_loss())
+	)
+
+
+func _play_reunion() -> void:
+	GameState.set_flag(&"final_reunion", true)
+	GameState.set_chapter(&"ch05_harbor", get_chapter_title(&"ch05_harbor"))
+	if _friend != null:
+		_friend.visible = true
+		_friend.set_following(false)
+		_friend.global_position = Vector3(1180.0, IslandTerrain.height_at(1180.0, -340.0), -340.0)
+		_friend.look_at_player()
+		_friend.is_talking = true
+	_dialogue_context = &"reunion"
+	_ui.start_dialogue(StoryScript.reunion_dialogue())
+	story_event.emit(&"final_reunion")
+
+
+func _trigger_ending() -> void:
+	if _ending_shown:
+		return
+	_ending_shown = true
+	GameState.set_flag(&"boat_departure", true)
+	GameState.is_cinematic = true
+	var ending_panels: Array[Dictionary] = [{
+		"caption_en": "The three of them pushed off from the shore, leaving the island behind.",
+		"caption_ar": "دفع الثلاثة القارب بعيداً عن الشاطئ، تاركين الجزيرة خلفهم.",
+		"voice_file_id": "",
+		"duration": 6.5,
+		"tint": Color(0.30, 0.36, 0.38),
+		"panel": "bridge",
+	}]
+	_ui.start_cinematic(ending_panels)
+
+
+func _make_suv(world: Node) -> Node3D:
+	var vehicle := Node3D.new()
+	vehicle.name = "FriendSUV"
+	var batch := MeshBatch.new()
+	PropFactory.add_abandoned_car(batch, Vector3.ZERO, 0.0, 0.15)
+	batch.add_box(Vector3(0, 1.35, -0.3), Vector3(1.8, 0.95, 2.6), Palette.METAL_RUST)
+	var body := Palette.make_batch_node(batch, "SUVGeometry")
+	vehicle.add_child(body)
+	var collision := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 1.8, 4.4)
+	shape.shape = box
+	shape.position.y = 0.9
+	collision.add_child(shape)
+	vehicle.add_child(collision)
+	world.add_child(vehicle)
+	return vehicle

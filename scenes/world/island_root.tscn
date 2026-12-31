@@ -1,0 +1,32 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/island_root.gd" id="1_root"]
+[ext_resource type="Script" path="res://scripts/world/terrain/terrain_tiles.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://scripts/world/roads/road_network.gd" id="3_roads"]
+[ext_resource type="Script" path="res://scripts/world/water/sea.gd" id="4_sea"]
+[ext_resource type="Script" path="res://scripts/world/structures/bridge_structure.gd" id="5_bridge"]
+[ext_resource type="Script" path="res://scripts/world/zone_manager.gd" id="6_zones"]
+[ext_resource type="Script" path="res://scripts/enemies/zombie_director.gd" id="7_ai"]
+
+[node name="IslandRoot" type="Node3D"]
+script = ExtResource("1_root")
+
+[node name="Sea" type="Node3D" parent="."]
+script = ExtResource("4_sea")
+
+[node name="TerrainTiles" type="Node3D" parent="."]
+script = ExtResource("2_terrain")
+
+[node name="RoadNetwork" type="Node3D" parent="."]
+script = ExtResource("3_roads")
+
+[node name="Bridge" type="Node3D" parent="."]
+script = ExtResource("5_bridge")
+
+[node name="ZoneManager" type="Node3D" parent="."]
+script = ExtResource("6_zones")
+load_distance = 680.0
+unload_distance = 920.0
+
+[node name="ZombieDirector" type="Node3D" parent="."]
+script = ExtResource("7_ai")

@@ -1,0 +1,243 @@
+extends Node
+## Offline audio system: procedural ambience/SFX (zero external assets) plus
+## optional recorded English dialogue files in res://audio/voice/<line_id>.ogg.
+## Autoload: AudioManager.
+
+const SAMPLE_RATE := 22050
+const VOICE_DIR := "res://audio/voice/"
+
+var _cache: Dictionary = {}  # sound_id -> AudioStreamWAV
+var _players: Array[AudioStreamPlayer] = []
+var _ambience: AudioStreamPlayer
+var _music: AudioStreamPlayer
+var _voice: AudioStreamPlayer
+var _settings: Node = null
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.randomize()
+	_ambience = AudioStreamPlayer.new()
+	_ambience.name = "Ambience"
+	_ambience.bus = "Master"
+	add_child(_ambience)
+	_music = AudioStreamPlayer.new()
+	_music.name = "Music"
+	add_child(_music)
+	_voice = AudioStreamPlayer.new()
+	_voice.name = "Voice"
+	add_child(_voice)
+	for i in range(6):
+		var player := AudioStreamPlayer.new()
+		player.name = "SfxPool%d" % i
+		add_child(player)
+		_players.append(player)
+	apply_settings()
+	play_ambience()
+
+
+func apply_settings() -> void:
+	if _ambience == null:
+		return
+	_settings = get_node_or_null("/root/SettingsManager")
+	if _settings == null:
+		return
+	var master := float(_settings.master_volume)
+	_ambience.volume_db = linear_to_db(maxf(master * 0.35, 0.001))
+	_music.volume_db = linear_to_db(maxf(master * float(_settings.music_volume) * 0.5, 0.001))
+	_voice.volume_db = linear_to_db(maxf(master * float(_settings.voice_volume), 0.001))
+	for player in _players:
+		player.volume_db = linear_to_db(maxf(master * float(_settings.sfx_volume) * 0.7, 0.001))
+
+
+func play_ambience() -> void:
+	_ambience.stream = _get_stream(&"wind_ambience")
+	_ambience.play()
+	_music.stream = _get_stream(&"cinematic_drone")
+	_music.play()
+
+
+func play_sfx(sound_id: StringName, pitch: float = 1.0) -> void:
+	var player := _get_free_player()
+	if player == null:
+		return
+	player.stream = _get_stream(sound_id)
+	if player.stream == null:
+		return
+	player.pitch_scale = pitch
+	player.play()
+
+
+func play_voice_line(line_id: StringName) -> bool:
+	var path := "%s%s.ogg" % [VOICE_DIR, String(line_id)]
+	if not ResourceLoader.exists(path):
+		path = "%s%s.wav" % [VOICE_DIR, String(line_id)]
+	if not ResourceLoader.exists(path):
+		return false
+	var stream := load(path) as AudioStream
+	if stream == null:
+		return false
+	_voice.stream = stream
+	_voice.play()
+	return true
+
+
+func stop_voice() -> void:
+	_voice.stop()
+
+
+func _get_free_player() -> AudioStreamPlayer:
+	for player in _players:
+		if not player.playing:
+			return player
+	return _players[0]
+
+
+func _get_stream(sound_id: StringName) -> AudioStreamWAV:
+	if _cache.has(sound_id):
+		return _cache[sound_id]
+	var stream: AudioStreamWAV
+	match sound_id:
+		&"wind_ambience":
+			stream = _make_wind(4.0, true)
+		&"cinematic_drone":
+			stream = _make_drone(8.0, true)
+		&"gunshot":
+			stream = _make_noise_burst(0.22, 0.98, 900.0, 1.0)
+		&"rifle_shot":
+			stream = _make_noise_burst(0.28, 0.99, 650.0, 1.0)
+		&"reload":
+			stream = _make_clicks(0.55, 4, 520.0)
+		&"melee":
+			stream = _make_noise_burst(0.18, 0.45, 420.0, 0.6)
+		&"footstep":
+			stream = _make_noise_burst(0.09, 0.35, 260.0, 0.5)
+		&"zombie_groan":
+			stream = _make_groan(0.9)
+		&"zombie_hit":
+			stream = _make_noise_burst(0.16, 0.5, 220.0, 0.7)
+		&"door":
+			stream = _make_creak(0.65)
+		&"pickup":
+			stream = _make_tone(0.22, 620.0, 880.0)
+		&"ui_click":
+			stream = _make_tone(0.08, 420.0, 520.0)
+		&"hurt":
+			stream = _make_tone(0.26, 210.0, 110.0)
+		&"bridge_collapse":
+			stream = _make_noise_burst(1.5, 0.85, 120.0, 1.0)
+		&"suv_engine":
+			stream = _make_drone(1.6, false)
+		_:
+			stream = _make_tone(0.1, 440.0, 440.0)
+	_cache[sound_id] = stream
+	return stream
+
+
+func _new_wav(frames: int, loop: bool) -> AudioStreamWAV:
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = SAMPLE_RATE
+	stream.stereo = false
+	var data := PackedByteArray()
+	data.resize(frames * 2)
+	if loop:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_begin = 0
+		stream.loop_end = frames
+	stream.data = data
+	return stream
+
+
+func _write_sample(stream: AudioStreamWAV, index: int, value: float) -> void:
+	var sample := clampi(int(value * 26000.0), -32767, 32767)
+	stream.data.encode_s16(index * 2, sample)
+
+
+func _make_wind(seconds: float, loop: bool) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, loop)
+	var low := 0.0
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		var white := _rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, white, 0.02)
+		var gust := 0.55 + 0.45 * sin(t * 0.9) * sin(t * 0.23 + 1.1)
+		_write_sample(stream, i, low * 1.6 * gust)
+	return stream
+
+
+func _make_drone(seconds: float, loop: bool) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, loop)
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		var value := sin(t * TAU * 55.0) * 0.32 + sin(t * TAU * 82.4) * 0.16
+		value += sin(t * TAU * 110.0 + sin(t * 0.4)) * 0.09
+		var fade := 1.0
+		if not loop:
+			fade = minf(1.0, t * 4.0) * minf(1.0, (seconds - t) * 4.0)
+		_write_sample(stream, i, value * fade)
+	return stream
+
+
+func _make_noise_burst(seconds: float, decay: float, cutoff: float, gain: float) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, false)
+	var filtered := 0.0
+	var alpha := clampf(cutoff / float(SAMPLE_RATE), 0.01, 0.9)
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		filtered = lerpf(filtered, _rng.randf_range(-1.0, 1.0), alpha)
+		var env := pow(maxf(0.0, 1.0 - t / seconds), decay * 3.0)
+		_write_sample(stream, i, filtered * env * gain)
+	return stream
+
+
+func _make_clicks(seconds: float, count: int, freq: float) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, false)
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		var pulse := fposmod(t / seconds * float(count), 1.0)
+		var env := exp(-pulse * 22.0)
+		var noise := _rng.randf_range(-1.0, 1.0)
+		_write_sample(stream, i, (sin(t * TAU * freq) * 0.6 + noise * 0.4) * env * 0.5)
+	return stream
+
+
+func _make_groan(seconds: float) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, false)
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		var env := sin(PI * t / seconds)
+		var base := 88.0 + 18.0 * sin(t * 7.0) - 22.0 * (t / seconds)
+		var value := sin(t * TAU * base) * 0.5 + sin(t * TAU * base * 1.98) * 0.22
+		value += _rng.randf_range(-1.0, 1.0) * 0.08
+		_write_sample(stream, i, value * env * 0.7)
+	return stream
+
+
+func _make_creak(seconds: float) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, false)
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		var env := sin(PI * t / seconds)
+		var freq := 220.0 + 140.0 * sin(t * 11.0) + _rng.randf_range(-12.0, 12.0)
+		_write_sample(stream, i, sin(t * TAU * freq) * env * 0.35)
+	return stream
+
+
+func _make_tone(seconds: float, start_freq: float, end_freq: float) -> AudioStreamWAV:
+	var frames := int(seconds * SAMPLE_RATE)
+	var stream := _new_wav(frames, false)
+	var phase := 0.0
+	for i in range(frames):
+		var t := float(i) / SAMPLE_RATE
+		var freq := lerpf(start_freq, end_freq, t / seconds)
+		phase += TAU * freq / SAMPLE_RATE
+		var env := minf(1.0, t * 30.0) * pow(maxf(0.0, 1.0 - t / seconds), 1.5)
+		_write_sample(stream, i, sin(phase) * env * 0.5)
+	return stream

@@ -1,0 +1,149 @@
+extends Node3D
+## Main playable game root. Connects the connected island, player, combat,
+## interactions, HUD, mobile controls, story director, audio and save system.
+
+@export var start_at_saved_position: bool = false
+
+var _player: Node3D
+var _weapons: Node
+var _interaction: Node
+var _hud: CanvasLayer
+var _story_ui: CanvasLayer
+var _pause_menu: CanvasLayer
+var _mobile_controls: CanvasLayer
+var _sun: DirectionalLight3D
+var _day_time: float = 0.0
+
+
+func _ready() -> void:
+	_player = $Player
+	_weapons = $Player/WeaponSystem
+	_interaction = $Player/InteractionSystem
+	_hud = $HUD
+	_story_ui = $StoryUI
+	_pause_menu = $PauseMenu
+	_mobile_controls = $MobileControls
+	_sun = $Sun
+	_weapons.add_to_group("weapon_system")
+	_interaction.add_to_group("interaction_system")
+	_mobile_controls.add_to_group("touch_controls")
+
+	_player.gameplay_action_requested.connect(_on_gameplay_action)
+	_hud.pause_requested.connect(toggle_pause)
+	_pause_menu.resume_requested.connect(toggle_pause)
+	_pause_menu.load_requested.connect(_on_load_requested)
+	GameState.game_paused_requested.connect(_on_pause_state_changed)
+	SettingsManager.settings_changed.connect(_apply_settings)
+
+	# Place the player at the hero's bed inside the residential house (or at
+	# the saved position when loading a session).
+	if start_at_saved_position and SaveSystem.has_save(SaveSystem.AUTOSAVE_SLOT):
+		SaveSystem.load_game(SaveSystem.AUTOSAVE_SLOT)
+	else:
+		var start := IslandLayout.HERO_HOUSE
+		_player.global_position = Vector3(
+			start.x,
+			IslandTerrain.height_at(start.x, start.y + 1.5) + 0.5,
+			start.y + 1.5
+		)
+		_player.rotation.y = 0.0  # facing north, toward the balcony doorway
+		if _player.has_method("sync_camera"):
+			_player.sync_camera()
+
+	StoryDirector.bind_world(
+		_player, _story_ui,
+		$IslandRoot/Bridge,
+		$IslandRoot/ZombieDirector
+	)
+	_apply_settings()
+	GameState.set_paused(false)
+
+
+func _process(delta: float) -> void:
+	if GameState.is_paused:
+		return
+	# Slow, lightweight day/night lighting cycle without extra dynamic lights.
+	_day_time = wrapf(_day_time + delta * 0.0018, 0.0, TAU)
+	var elevation := -0.45 - sin(_day_time) * 0.55
+	_sun.rotation = Vector3(elevation, -0.55 + cos(_day_time) * 0.2, 0.0)
+	var dusk := clampf(-sin(_day_time), 0.0, 1.0)
+	_sun.light_energy = lerpf(1.1, 0.45, dusk)
+	var env := $WorldEnvironment.environment as Environment
+	if env != null:
+		env.ambient_light_energy = lerpf(0.78, 0.38, dusk)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"ui_cancel"):
+		if not _story_ui.is_cinematic_active():
+			toggle_pause()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"heal") and not GameState.is_paused:
+		if _weapons.heal():
+			_story_ui.show_toast("Used a first aid kit.")
+	elif event.is_action_pressed(&"switch_weapon") and not GameState.is_paused:
+		_weapons.switch_next()
+
+
+func _on_gameplay_action(action: StringName) -> void:
+	if GameState.is_paused or GameState.is_cinematic:
+		return
+	match action:
+		&"fire":
+			_weapons.fire()
+		&"reload":
+			_weapons.reload()
+		&"melee":
+			_weapons.melee_attack()
+		&"switch_weapon":
+			_weapons.switch_next()
+		&"interact":
+			if not _interaction.interact():
+				_story_ui.show_toast("Nothing to interact with here.", 1.2)
+		&"heal":
+			if _weapons.heal():
+				_story_ui.show_toast("Used a first aid kit.")
+		&"flashlight":
+			pass  # handled by PlayerController
+		_:
+			pass
+
+
+func toggle_pause() -> void:
+	GameState.set_paused(not GameState.is_paused)
+
+
+func _on_pause_state_changed(paused: bool) -> void:
+	get_tree().paused = paused
+	if paused:
+		_pause_menu.show_menu()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_pause_menu.hide_menu()
+
+
+func _on_load_requested(slot: int) -> void:
+	if SaveSystem.load_game(slot):
+		var player_pos: Vector3 = _player.global_position
+		_player.global_position = player_pos
+		if _player.has_method("sync_camera"):
+			_player.sync_camera()
+		GameState.set_paused(false)
+		_story_ui.show_toast("Game loaded.")
+		StoryDirector.refresh_state()
+	else:
+		GameState.set_paused(false)
+		_story_ui.show_toast("Could not load that slot.")
+
+
+func _apply_settings() -> void:
+	var controls := _mobile_controls as Node
+	if controls != null and controls.has_method("set_touch_sensitivities"):
+		controls.set_touch_sensitivities(
+			SettingsManager.camera_sensitivity, SettingsManager.aim_sensitivity
+		)
+	var player_ctrl := _player as Node
+	if player_ctrl != null and player_ctrl.has_method("set_touch_sensitivities"):
+		player_ctrl.set_touch_sensitivities(
+			SettingsManager.camera_sensitivity, SettingsManager.aim_sensitivity
+		)

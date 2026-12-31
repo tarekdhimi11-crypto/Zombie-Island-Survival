@@ -1,67 +1,79 @@
 # Zombie Island Survival
 
-A Godot 4 project foundation for a 3D Android survival game. It contains a
-lightweight test island and an articulated, detailed low-poly player graybox
-with control-driven animations; it is not a finished realistic character asset
-or the full game.
+لعبة بقاء ثلاثية الأبعاد لشخص واحد، تعمل دون إنترنت على Android، بمنظور الشخص
+الثالث فوق الكتف، وقصة متصلة في عالم جزيرة واحد مترابط (3200 × 2400 م) بأسلوب
+بصري قصصي مستوحى من ألعاب The Walking Dead من Telltale دون استخدام أصولها.
 
-## Requirements
+> المشروع مبني بالكامل بهندسة إجرائية وخامات مولّدة داخل Godot، بميزانية صفرية
+> ودون أي أصول مدفوعة أو محمية بحقوق طرف ثالث.
 
-- Godot 4.0 or newer (Godot 4.x recommended)
-- The Compatibility renderer, selected in the project settings for broad
-  Android device support
+## المتطلبات والتشغيل
 
-## Open and run
+- **تحميل المشروع جاهزاً:** [`Zombie-Island-Survival-Godot.zip`](Zombie-Island-Survival-Godot.zip)
+  (يحتوي المشروع الكامل مع الصوت وفيديو السنتين؛ فكّ الضغط ثم افتح `project.godot`).
+- Godot 4.4 – 4.8 (مُختبر محلياً على 4.4.1؛ توافق 4.8 مدعوم عبر إعدادات التحذيرات ومُفكّك Theora المدمج، عارض GL Compatibility المناسب لأندرويد).
+- **الاستيراد:** افتح `project.godot`، ثم **F5** لتشغيل `scenes/game/game_root.tscn`، أو نفّذ `./run_game.sh` (ينشئ ذاكرة الأصناف تلقائياً ثم يفتح اللعبة).
+- النموذج الأولي السابق ما زال متاحاً عبر `scenes/main.tscn` (F6 عند فتحه) ولم يُحذف.
 
-1. Install and launch the Godot 4 editor.
-2. Choose **Import**, select this folder's `project.godot`, and import the
-   project.
-3. Open the project, then press **F6** to run the test scene or **F5** to run
-   the configured main scene.
-4. Use **WASD** to move, **Space** to jump, and the mouse to orbit the camera.
-   Click the game window to capture the mouse; press **Esc** to release it.
-5. On touch devices, use the on-screen virtual joystick and action buttons.
-   Drag the right side of the screen to rotate the camera. Open **Customize
-   Controls** to move, resize, hide, restore, and adjust each control separately.
-6. Run the touch-input smoke test with
-   `godot --headless --path . --script res://tests/touch_controls_smoke.gd`.
-7. Run the character-animation smoke test with
-   `godot --headless --path . --script res://tests/player_animation_smoke.gd`.
-8. Run the island-layout smoke test with
-   `godot --headless --path . --script res://tests/island_layout_smoke.gd`.
+### التحكم
 
-For a step-by-step guide to running the project, its tests, and reviewing the
-proposed island design, see [docs/HOW_TO_TRY.md](docs/HOW_TO_TRY.md).
+| الفعل | لوحة المفاتيح / الماوس | اللمس (Android) |
+|---|---|---|
+| الحركة | WASD | عصا افتراضية |
+| الكاميرا | الماوس | سحب الجهة اليمنى |
+| الركض / القفز / الانحناء | Shift / Space / C | أزرار مخصصة |
+| التصويب / إطلاق النار | زر الماوس الأيمن / الأيسر | أزرار Aim / Fire |
+| إعادة التلقيم / تبديل السلاح | R / Q | Reload / SwitchWeapon |
+| الهجوم القريب / التفاعل | F / E | Melee / Interact |
+| المصباح / الإسعافات / الإيقاف | T / H / Esc | Flashlight / Heal / زر II |
 
-## Project layout
+تتيح قائمة **Customize Controls** سحب كل زر، وتعديل الحجم والموضع والشفافية
+وحساسية الكاميرا والتصويب، مع حفظ الإعدادات بعد إعادة التشغيل.
 
-```text
-assets/
-  materials/
-  models/
-docs/                 # Proposed island design and top-down schematic
-resources/
-scenes/
-  player/
-  ui/
-  world/
-    island_map.tscn   # Graybox prototype (unchanged by the design PR)
-    zones/            # One scene per island zone (see docs/ISLAND_DESIGN.md)
-scripts/
-  player/
-  ui/
-  world/
-    island_layout.gd  # Island layout data (single source of truth)
-    zone_manager.gd   # Zone streaming (load/unload by distance)
-    zones/            # Zone scene base script
-tests/
-ui/
+## الأنظمة المنفّذة
+
+- **العالم:** تضاريس تحليلية متدفقة على بلاطات 200 م، شبكة طرق مترابطة،
+  10 مناطق (سكنية، غابة، بلدة، منشأة طبية، جسر منهار، قرية ساحلية، ميناء،
+  جبل، شاطئ، منطقة خطرة)، بحر، ودورة إضاءة خفيفة.
+- **القصة:** خمسة فصول متواصلة وفق `STORY.md`، حوارات بالإنجليزية مع ترجمة
+  عربية متزامنة، نقاط تفاعل مع الشخصيات، ومشاهد سينمائية منفصلة غير تفاعلية.
+- **الشخصيات:** البطل، صديق الطفولة، الطفلة (قلادة)، الأم، والزومبي، بهوية
+  بصرية موحدة وأنيميشن إجرائي.
+- **القتال والبقاء:** عصا، مسدس، بندقية، ذخيرة وتلقيم، صحة وطاقة، علاج،
+  أبواب، بحث في المباني، جمع موارد، مصباح يدوي.
+- **الزومبي:** تجوّل، استجابة للصوت، مطاردة بصرية، هجوم، بحث بعد فقدان الأثر،
+  وعودة، مع تحديد عدد الأعداء النشطين تلقائياً حسب أداء الهاتف.
+- **الصوت:** أصوات بيئية وأسلحة وأبواب وخطوات وزومبي وموسيقى مولّدة إجرائياً
+  دون ملفات خارجية، مع 10 مقاطع حوار إنجليزية مسجّلة مسبقاً في `audio/voice/`
+  (البطل والصديق والطفلة) متزامنة مع الترجمة العربية؛ بقية الأسطر تعمل بالنص
+  ويمكن إضافة ملفاتها بنفس الاسم لاحقاً.
+- **فيديو السنتين:** `audio/opening_two_years.ogv` (Theora مدمج في Godot 4.4 لكل المنصات، مع دعم اختياري لـ `.mp4` على Godot 4.5+)، بأسلوب الكوميك الموحّد مع
+  ترجمة EN/AR متزامنة وزر تخطٍ، ويُعرض تلقائياً بعد حوار الشرفة دون أي مشاركة تفاعلية.
+- **الحفظ:** 3 خانات + حفظ تلقائي بصيغة JSON في `user://saves/`.
+
+## الاختبارات
+> عند أول تشغيل بعد استنساخ المستودع، نفّذ `godot --headless --path . --editor --quit`
+> مرة واحدة لإنشاء `.godot/global_script_class_cache.cfg` قبل الاختبارات.
+
+
+```bash
+godot --headless --path . res://tests/island_layout_smoke.tscn
+godot --headless --path . res://tests/world_systems_smoke.tscn
+godot --headless --path . res://tests/story_combat_smoke.tscn
+godot --headless --path . --script res://tests/player_animation_smoke.gd
+godot --headless --path . --script res://tests/touch_controls_smoke.gd
 ```
 
-The player prototype adds layered clothing, facial features, articulated arms,
-hand attachments, and a two-handed rifle pose using procedural low-poly
-geometry. It remains a graybox rather than a production-quality realistic
-character: no suitable externally licensed character model or animation pack is
-included in this repository. No copyrighted third-party assets are included.
-The project uses Godot's Compatibility renderer, modest shadow-map settings,
-and no 3D MSAA to keep the scene suitable for low-end phones.
+التفاصيل الكاملة للمراحل العشر والتقارير: [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+
+## حل مشاكل التشغيل الشائعة في Godot
+
+| المشكلة | السبب | الحل |
+| --- | --- | --- |
+| `Identifier "IslandLayout" / "StoryScript" not declared` | لم يُنشأ `.godot/global_script_class_cache.cfg` بعد (مثلاً عند تشغيل `--script` مباشرة) | افتح المشروع في محرر Godot مرة واحدة، أو نفّذ `godot --headless --path . --editor --quit`، أو استخدم `./run_game.sh` |
+| `No loader found for resource: ...mp4` | Godot 4.4–4.8 لا تشمل مُفكّك MP4؛ اللعبة تستخدم `.ogv` (Theora) | مُصلّح: يُحمّل `.ogv`، ولا يُجرّب `.mp4` إلا إن وُجد `VideoStreamFFmpeg` |
+| لا يظهر زر ▶ أو لا يبدأ المشروع | إصدار Godot أقدم من 4.4 | استخدم **Godot 4.4.1 أو أحدث** (محرر أندرويد من GitHub أو Google Play) |
+| شاشة سوداء أو بطيئة على الهاتف | جودة الرسوم عالية للجهاز | من قائمة الإيقاف ⏸ اختر جودة **Low** وفعّل عدّاد FPS؛ العارض `GL Compatibility` |
+| لا يبدأ الفيديو بعد حوار الشرفة | ملف `.ogv` غير مستورد أو محذوف | تعمل تلقائياً لوحات الكوميك البديلة دون توقف القصة |
+| لا تظهر الترجمة العربية | الخيار معطّل | قائمة الإيقاف ⏸ ← «الترجمة العربية» |
+| أخطاء عند فتح اختبارات `.tscn` بـ `--script` | اختبارات `.tscn` تحتاج الأوتولودات، واختبارا النموذج القديم يرثان `SceneTree` | شغّل اختبارات `.tscn` كـ `godot --headless --path . res://tests/<name>.tscn`، والاختبارين القديمين بـ `--script res://tests/<name>.gd` |

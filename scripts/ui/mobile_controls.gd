@@ -162,6 +162,7 @@ func _register_control(
 		"default_size": default_size,
 		"default_opacity": 0.82,
 		"default_visible": default_visible,
+		"visible": default_visible,
 	}
 
 
@@ -345,7 +346,7 @@ func _build_control_rows() -> void:
 		var visibility := CheckButton.new()
 		visibility.set_script(TOUCH_BUTTON_SCRIPT)
 		visibility.text = "ظاهر"
-		visibility.button_pressed = _custom_controls[item_id]["visible"]
+		visibility.button_pressed = _custom_controls[item_id].get("visible", _custom_controls[item_id]["default_visible"])
 		visibility.toggled.connect(_set_control_visibility.bind(item_id))
 		row.add_child(visibility)
 
@@ -542,7 +543,7 @@ func _update_row_visibility(item_id: StringName) -> void:
 		return
 	var row: HBoxContainer = _settings_list.get_child(index)
 	var visibility: CheckButton = row.get_child(1)
-	visibility.set_pressed_no_signal(_custom_controls[item_id]["visible"])
+	visibility.set_pressed_no_signal(_custom_controls[item_id].get("visible", _custom_controls[item_id]["default_visible"]))
 
 
 func _update_row_visibility_all() -> void:
