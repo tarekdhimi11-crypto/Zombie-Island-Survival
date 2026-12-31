@@ -634,3 +634,43 @@ animated story cinematics (awakening, balcony, bridge, rescue, and the
 boat finale), sky/weather, pickup/weapon animation hooks, terrain
 collision fix with proof test, and the new hero voice. Nothing remains in
 progress; future work would be new content, not pending fixes.
+
+## 14. Android entry blue screen fixed (2026-12-31)
+
+Report (Android APK): pressing NEW GAME showed a flat blue screen forever
+with only the FPS counter ("FPS 60 | Medium") visible — no HUD, no touch
+controls, no chapter card.
+
+Root cause: the distributed ZIP had been rebuilt by updating the previous
+archive in place, so it contained a stale nested copy of the whole project
+(`Zombie-Island-Survival/...`, pre-menu snapshot, 223 files) plus the
+`.godot/` editor cache (46 files). Opening the current project with those
+duplicate class_name scripts inside `res://` produced duplicate-global-
+class import errors on the export machine, breaking entry-scene scripts at
+runtime: the game scene loaded without its spawn/UI logic, leaving the
+blue default clear color (0.39, 0.63, 0.78) and only the autoload FPS
+label. Desktop/headless runs from the clean repo never reproduced it.
+
+Fixes:
+- **Clean packaging:** ZIP is now rebuilt from scratch (old archive deleted
+  first) excluding `.git`, `.godot`, old archives and previews; verified
+  single `project.godot`, no nested copy.
+- **Menu:** game scene is `preload`ed (guaranteed export inclusion) and
+  entered via `change_scene_to_packed` with the `Error` checked; failures
+  now un-fade and show an Arabic hint instead of trapping the player.
+- **Entry safety in `game_root`:** player camera forced current on spawn;
+  terrain tiles and zones around the spawn are force-built synchronously
+  (`force_update_tiles` / `force_refresh`) instead of waiting for streaming;
+  TerrainTiles now finds the Player by tree position when the group lookup
+  races ahead of Player._ready (previously first tiles built at the origin).
+- **Fall rescue:** if the player ends up >6 m below the analytic terrain
+  (or under y=-30), they are lifted back to the surface / hero house —
+  the exact "under the island staring at empty sky" state behind the
+  flat blue screen can no longer persist.
+- **Video fail-safe:** the two-years film now has watchdogs (not-playing
+  after 1.5 s → illustrated panels; 40 s ceiling → end beat) and the video
+  layer is always freed when the cinematic finishes, so a decoder that
+  stalls on a phone can never strand a full-screen layer over the game.
+- `main_menu_smoke` now asserts the entry camera is active and that the
+  fall rescue recovers a player teleported under the terrain. Full suite
+  (8 tests) + game boot pass with 0 errors.

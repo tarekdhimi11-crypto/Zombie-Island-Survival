@@ -42,6 +42,7 @@ func _ready() -> void:
 	spring_arm.add_excluded_object(get_rid())
 	spring_arm.rotation.x = camera_pitch
 	add_to_group("player")
+	camera.current = true
 	_default_camera_fov = camera.fov
 	gameplay_action_requested.connect(_on_gameplay_action_requested)
 	GameState.stats_changed.connect(_on_stats_changed)

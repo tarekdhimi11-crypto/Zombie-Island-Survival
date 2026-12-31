@@ -13,6 +13,7 @@ var _pause_menu: CanvasLayer
 var _mobile_controls: CanvasLayer
 var _sun: DirectionalLight3D
 var _day_time: float = 0.0
+var _rescue_timer: float = 0.0
 var _env: Environment = null
 var _sky_material: ProceduralSkyMaterial = null
 
@@ -67,6 +68,20 @@ func _ready() -> void:
 		if _player.has_method("sync_camera"):
 			_player.sync_camera()
 
+	# Entry safety: the player camera must be active and terrain/zones
+	# around the spawn must exist immediately, so a slow first load can
+	# never leave the player stranded under the island staring at empty
+	# sky (the flat blue clear-color screen).
+	var cam3d := _player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if cam3d != null:
+		cam3d.current = true
+	var streamer := get_tree().get_first_node_in_group("terrain_streamer")
+	if streamer != null and streamer.has_method("force_update_tiles"):
+		streamer.call("force_update_tiles")
+	var zones := $IslandRoot.get_node_or_null("ZoneManager") as Node
+	if zones != null and zones.has_method("force_refresh"):
+		zones.call("force_refresh")
+
 	StoryDirector.bind_world(
 		_player, _story_ui,
 		$IslandRoot/Bridge,
@@ -105,6 +120,29 @@ func _process(delta: float) -> void:
 	if _sky_material != null:
 		_sky_material.sky_top_color = SKY_DUSK_TOP.lerp(SKY_DAY_TOP, dayness)
 		_sky_material.sky_horizon_color = SKY_DUSK_HORIZON.lerp(SKY_DAY_HORIZON, dayness)
+
+
+func _physics_process(delta: float) -> void:
+	if _player == null or not is_instance_valid(_player) or GameState.is_paused:
+		return
+	_rescue_timer += delta
+	if _rescue_timer < 0.25:
+		return
+	_rescue_timer = 0.0
+	var pos := _player.global_position
+	if pos.y < -30.0:
+		var start := IslandLayout.HERO_HOUSE
+		_player.global_position = Vector3(start.x, IslandTerrain.height_at(start.x, start.y) + 2.0, start.y)
+	elif pos.y < IslandTerrain.height_at(pos.x, pos.z) - 6.0:
+		var surface := IslandTerrain.height_at(pos.x, pos.z)
+		_player.global_position = Vector3(pos.x, maxf(surface + 1.5, 2.0), pos.z)
+	else:
+		return
+	var body3d := _player as CharacterBody3D
+	if body3d != null:
+		body3d.velocity = Vector3.ZERO
+	if _player.has_method("sync_camera"):
+		_player.sync_camera()
 
 
 func _unhandled_input(event: InputEvent) -> void:

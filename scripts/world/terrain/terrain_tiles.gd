@@ -28,6 +28,11 @@ func _ready() -> void:
 	_player = get_node_or_null(player_path) as Node3D
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player") as Node3D
+	if _player == null and get_parent() != null and get_parent().get_parent() != null:
+		# IslandRoot readies before the Player sibling registers in the
+		# group; find it by tree position so first tiles build around the
+		# spawn instead of the origin.
+		_player = get_parent().get_parent().get_node_or_null("Player") as Node3D
 	PerformanceManager.quality_changed.connect(_on_quality_changed)
 	_on_quality_changed(PerformanceManager.quality)
 	_update_tiles(true)
@@ -47,6 +52,17 @@ func _on_quality_changed(_quality: int) -> void:
 	_last_player_tile = Vector2i(999, 999)
 	if is_node_ready():
 		_update_tiles(true)
+
+
+## Rebuilds streamed tiles around the player immediately (entry safety:
+## GameRoot calls this right after spawning so ground collision exists
+## under the player before physics settles).
+func force_update_tiles() -> void:
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player") as Node3D
+	if _player == null:
+		return
+	_update_tiles(true)
 
 
 func _process(delta: float) -> void:

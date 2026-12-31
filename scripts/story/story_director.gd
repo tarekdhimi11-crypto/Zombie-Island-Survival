@@ -21,6 +21,8 @@ var _check_timer: float = 0.0
 var _ending_shown: bool = false
 var _dialogue_context: StringName = &""
 var _video_layer: CanvasLayer = null
+var _video_player: VideoStreamPlayer = null
+var _video_panels: Array = []
 var _video_finished: bool = false
 var _balcony_sequence_started: bool = false
 var _balcony_dialogue_started: bool = false
@@ -359,11 +361,45 @@ func _play_two_years_cinematic() -> void:
 	layer.add_child(skip)
 	add_child(layer)
 	_ui.start_video_captions(panels)
+	_video_player = player
+	_video_panels = panels
 	player.play()
+	_start_video_watchdog()
 
 
 func skip_two_years_video() -> void:
 	_finish_two_years_video()
+
+
+## Playback fail-safe: some mobile decoders never start or never emit
+## `finished`, which would strand the full-screen video layer (with its
+## captions) over the game forever. Fall back to the illustrated panels,
+## and ultimately to ending the beat outright.
+func _start_video_watchdog() -> void:
+	get_tree().create_timer(1.5).timeout.connect(_on_video_watchdog.bind(1))
+	# VideoStreamTheora has no get_length() in 4.4; the opening film is
+	# 20.5 s, so a fixed ceiling safely above it bounds the beat.
+	get_tree().create_timer(40.0).timeout.connect(_on_video_watchdog.bind(2))
+
+
+func _on_video_watchdog(stage: int) -> void:
+	if _video_finished or _video_player == null or not is_instance_valid(_video_player):
+		return
+	if stage == 1:
+		if not _video_player.is_playing():
+			_fallback_to_comic_panels(_video_panels)
+	elif stage == 2:
+		_finish_two_years_video()
+
+
+func _fallback_to_comic_panels(panels: Array) -> void:
+	if _video_layer != null and is_instance_valid(_video_layer):
+		_video_layer.queue_free()
+	_video_layer = null
+	_video_player = null
+	_video_finished = true
+	if _ui != null:
+		_ui.start_cinematic(panels)
 
 
 func _finish_two_years_video() -> void:
@@ -373,12 +409,19 @@ func _finish_two_years_video() -> void:
 	if _video_layer != null and is_instance_valid(_video_layer):
 		_video_layer.queue_free()
 	_video_layer = null
+	_video_player = null
 	if _ui != null:
 		_ui.finish_cinematic_overlay()
 	_on_cinematic_finished()
 
 
 func _on_cinematic_finished() -> void:
+	# Never strand the video layer over the game (see watchdog above).
+	if _video_layer != null and is_instance_valid(_video_layer):
+		_video_layer.queue_free()
+		_video_layer = null
+	_video_player = null
+	_video_finished = true
 	if not GameState.get_flag(&"cinematic_two_years_seen"):
 		GameState.set_flag(&"cinematic_two_years_seen", true)
 		GameState.set_chapter(&"ch02_the_journey", get_chapter_title(&"ch02_the_journey"))

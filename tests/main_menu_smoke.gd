@@ -170,6 +170,15 @@ func _run() -> void:
 	for clip in [&"sprint", &"land", &"hit", &"death", &"get_up", &"pickup"]:
 		_check(anim_player.has_animation(clip), "Player animation exists: %s" % clip)
 
+	# Entry safety: the player camera must be active on entry, and the
+	# fall rescue must recover a player pushed under the terrain (the
+	# flat blue-screen failure seen on slow devices).
+	var viewport_cam := get_viewport().get_camera_3d()
+	_check(viewport_cam != null and viewport_cam == player.get_node("CameraPivot/SpringArm3D/Camera3D"), "Player camera is active on entry.")
+	player.global_position = Vector3(player.global_position.x, IslandTerrain.height_at(player.global_position.x, player.global_position.z) - 30.0, player.global_position.z)
+	await get_tree().create_timer(1.2).timeout
+	_check(player.global_position.y > IslandTerrain.height_at(player.global_position.x, player.global_position.z) - 6.0, "Fall rescue recovers a player under the terrain.")
+
 	if _failed:
 		printerr("Main menu/settings/sky smoke test FAILED.")
 		get_tree().quit(1)

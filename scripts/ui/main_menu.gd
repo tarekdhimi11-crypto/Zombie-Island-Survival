@@ -4,6 +4,10 @@ extends CanvasLayer
 ## the shared three-page SettingsPanel used by the pause menu.
 
 const GAME_SCENE := "res://scenes/game/game_root.tscn"
+## Preloaded so the game scene (and everything it references) is always
+## packed into exports and ready instantly; a string path alone is not
+## guaranteed to be included by every export preset.
+const GAME_SCENE_RES: PackedScene = preload("res://scenes/game/game_root.tscn")
 const BackdropScript := preload("res://scripts/ui/menu_backdrop.gd")
 const SettingsPanelScript := preload("res://scripts/ui/settings_panel.gd")
 
@@ -169,7 +173,7 @@ func _on_new_game_pressed() -> void:
 	GameState.reset_new_game()
 	SaveSystem.delete_save(SaveSystem.AUTOSAVE_SLOT)
 	if allow_scene_change:
-		get_tree().change_scene_to_file(GAME_SCENE)
+		_try_change_to_game()
 	else:
 		busy = false
 
@@ -192,7 +196,7 @@ func _on_continue_pressed() -> void:
 		_hint.text = "تعذّر تحميل الحفظ. جرّبslot آخر من قائمة الإيقاف."
 		return
 	if allow_scene_change:
-		get_tree().change_scene_to_file(GAME_SCENE)
+		_try_change_to_game()
 	else:
 		busy = false
 
@@ -201,3 +205,13 @@ func _fade_out() -> void:
 	var tween := create_tween()
 	tween.tween_property(_fade, "color:a", 1.0, 0.35)
 	await tween.finished
+
+
+func _try_change_to_game() -> void:
+	var err := get_tree().change_scene_to_packed(GAME_SCENE_RES)
+	if err != OK:
+		busy = false
+		_refresh_continue()
+		_hint.text = "تعذّر فتح مشهد اللعبة. أعد استخراج النسخة الحديثة من الملف المضغوط وحاول مجدداً."
+		var tween := create_tween()
+		tween.tween_property(_fade, "color:a", 0.0, 0.3)

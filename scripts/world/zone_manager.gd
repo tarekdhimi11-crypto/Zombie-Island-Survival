@@ -31,6 +31,16 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	_refresh_zones()
+
+
+## Loads/unloads zones around the player right now (entry safety: GameRoot
+## calls this after spawning so the hero house exists immediately).
+func force_refresh() -> void:
+	_refresh_zones()
+
+
+func _refresh_zones() -> void:
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player") as Node3D
 		if _player == null:
